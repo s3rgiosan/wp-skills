@@ -47,7 +47,7 @@ Read plugin `references/shared-conventions.md` before the first audit. Only the 
 | `[DECISION]` findings | `shared-conventions.md` → Owner-decision findings | None. |
 | Verdict rules | `shared-conventions.md` → Verdict Rules | None. |
 | Permanent finding IDs | `shared-conventions.md` → Finding IDs are permanent | None: IDs are never reused or renumbered, and the report states only each finding's current severity and rationale (no withdrawn, superseded or re-rated history; that lives in the remediation log). |
-| Report location and filename | `shared-conventions.md` → Report | File is `THEME-AUDIT-<yyyy-mm-dd>.md` (same-day re-audit: `THEME-AUDIT-<yyyy-mm-dd>-<HHMM>.md`). Git-ignore pattern: `THEME-AUDIT-*.md`. Ask where to write, default to `.claude/`, never overwrite. |
+| Report location and filename | `shared-conventions.md` → Report | File is `THEME-AUDIT-<yyyy-mm-dd>.md` (same-day re-audit: `THEME-AUDIT-<yyyy-mm-dd>-<HHMM>.md`). Ask where to write, default to `.claude/`, never overwrite. |
 | False-positive traps | plugin `references/false-positive-traps.md` | Plus the theme notes in Verify below. |
 | Remote fetch | plugin `references/remote-fetch.md` | wp.org theme URLs differ; see Discover. |
 | Standards checklist (header fields, prefixing, i18n, plugin territory, deprecated APIs) | plugin `references/standards-checklist.md` | `references/theme-standards-checklist.md` cites this directly for the shared rules and adds theme-specific sections (`style.css` header, block theme hygiene, classic theme requirements, enqueues). |
@@ -111,11 +111,26 @@ Follow the plugin skill's `references/remote-fetch.md`. Theme deltas:
 - Download: `https://downloads.wordpress.org/theme/<slug>.<version>.zip` (without a version, `<slug>.zip` redirects to the current one). SVN: `https://themes.svn.wordpress.org/<slug>/<version>/`.
 - Pin the audited version (or commit SHA) in Scope.
 
+### Hotspot pass (committed third-party themes)
+
+When the target is a third-party theme committed to a site's repository and the user wants a risk read, not a full audit, run a hotspot pass instead of phases 2 and 3. The pass covers the classes where a committed theme takes request input on its own, with no plugin or editor in between. Read every hit in context and verify it as usual:
+
+- request routing overrides from unprotected values (`references/theme-security-checklist.md` §5);
+- request values spliced into shortcode strings (§8);
+- template loading with dynamic paths (§12);
+- public writes from anonymous requests (§16);
+- open redirects and host header trust (§17);
+- the plugin skill's hotspot classes for theme PHP: REST routes, AJAX and `admin_post_` handlers, file paths from request input, `unserialize` on request data, code-execution sinks (plugin `SKILL.md` → Hotspot pass).
+
+Say in Scope that it was a hotspot pass and list the classes covered.
+
 ---
 
 ## 2. Tool scan
 
 Run what's available; don't block on absence. Pure-read fallback works.
+
+The plugin skill's `scripts/tool-check.sh` shows which tools are available, and its `scripts/sweep.sh` runs the plugin checklist's detections over the theme's PHP and JS (REST, AJAX, superglobals, SQL, file operations, redirects, secrets). Run both; the theme checklist's own Detect commands still run in Manual read.
 
 | Tool | Command | Catches |
 |---|---|---|
@@ -193,13 +208,14 @@ Follow the report rules in plugin `references/shared-conventions.md` → Report:
 
 Deltas:
 
-- **Filename:** `THEME-AUDIT-<yyyy-mm-dd>.md`; same-day re-audit `THEME-AUDIT-<yyyy-mm-dd>-<HHMM>.md`. Offer to add `THEME-AUDIT-*.md` to `.gitignore`.
+- **Filename:** `THEME-AUDIT-<yyyy-mm-dd>.md`; same-day re-audit `THEME-AUDIT-<yyyy-mm-dd>-<HHMM>.md`. Report folder ignores itself when not already ignored (plugin `references/shared-conventions.md` → Where to write the report).
 - **Title:** `# Theme audit: <Theme Name> <version>`.
 - **Scope gains a Theme shape block:** type, parent (and parent version), counts of templates / parts / patterns / blocks / style variations from the Discover commands, `theme.json` version, build pipeline, bundled libraries with versions, data-supplying plugins with the write capability of each field the theme renders.
 - **Dependency table** with a runtime / dev / ships-to-frontend column.
 - **Child themes:** an "Overrides reviewed" list (child file ↔ parent file ↔ result) and, when the parent is third-party and unreviewed, a recommendation to audit it separately.
 - **Sections audited** lists every theme-security section with its finding IDs or "checked, none" (Manual read → traversal rule).
 - **Unknowns get a stated reason**, in the same form as the plugin template's "skipped (not available)": for example `Roles in use: not available (no environment reached, owner not asked)`.
+- **Before delivery:** run the plugin skill's `scripts/lint-report.sh` on the report, and deliver only when it reports no errors (plugin `references/shared-conventions.md` → Report → Check the report before delivery).
 
 **Fix guidance by ownership.** Follow the Fix guidance by ownership table in plugin `references/shared-conventions.md` → Report. For themes: a distributed theme (wp.org, marketplace such as ThemeForest, vendor updater) is overwritten on update exactly like a plugin, so its fix line is update, report to the author, or mitigate from a child theme or a site-owned mu-plugin, never "edit the theme's files". A child theme is the supported place to override a parent template or remove a parent hook, so a finding in a third-party parent can often be mitigated there; say so in the fix line and name the override.
 
