@@ -18,7 +18,7 @@ Every claim in a finding is checked before it stays. These checks catch the most
 
 | Check | How | When it fails |
 |---|---|---|
-| **Caused by this PR** | Compare the base worktree (`git -C <base> show HEAD:<path>`) and the target branch. A problem already present at the base is not this PR's defect. | Drop, or note as pre-existing in the reviewer notes |
+| **Caused by this PR** | Compare the base worktree (`git -C <base> show HEAD:<path>`) and the target branch. A problem already present at the base is not this PR's defect. | Drop, or note as pre-existing in the reviewer notes Exception: old code that the PR makes reachable counts as the PR's defect; say that the code itself is old. |
 | **Intent stated** | Read code comments, config headers, the PR body, the ticket, the spec, and planning docs. A behavior they name as the design (for example "builds run only on the staging branch for now") is a choice, not a defect. | Drop; if the design itself breaks something, state that concrete failure only |
 | **External fact** | Check version compatibility, platform behavior, tool config keys, and library APIs against vendored code, lock files, version headers, the tool's schema or docs, or the remote (`git ls-remote`, `gh api`). Never assert a compatibility rule from memory. | Drop, or ask as an open question naming what was checked |
 | **Runtime state** | Whether a plugin is active, an option's value, or production content cannot be read from the repository. | Open question naming the command that settles it, for example `wp plugin list --status=active` on the target environment |
