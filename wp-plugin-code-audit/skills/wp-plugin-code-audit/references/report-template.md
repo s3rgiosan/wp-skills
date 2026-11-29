@@ -9,10 +9,10 @@ Full `AUDIT-<yyyy-mm-dd>.md` skeleton plus a worked example showing the level of
 **Always ask the user where to write the report** (see `shared-conventions.md` → Report → "Where to write the report"). The report contains vulnerability details — never default it into a git-tracked project root where it could be committed to a public repo.
 
 - Name the file `AUDIT-<yyyy-mm-dd>.md` (e.g. `AUDIT-2026-05-29.md`) so each run keeps a dated history instead of overwriting the last. Second audit the same day → append a time suffix: `AUDIT-<yyyy-mm-dd>-<HHMM>.md`.
-- Preferred location: `.claude/` (commonly git-excluded), a path outside the repo, or — only if confirmed git-ignored — the CWD.
+- Preferred location: `.claude/` (commonly git-excluded), a path outside the repo, or a dedicated report folder that holds a `.gitignore` containing `*`.
 - Never write inside the plugin directory being audited (don't pollute the artifact).
 - Multi-plugin audits: prefix with the slug too: `AUDIT-foo-<yyyy-mm-dd>.md`.
-- Before writing to a git-tracked location, confirm `AUDIT-*.md` is in `.gitignore`; offer to add it if not.
+- Before writing to a git-tracked location, confirm the report is ignored (`git check-ignore`); if not, propose the dedicated folder. Never edit the project's `.gitignore`.
 
 ---
 
@@ -101,7 +101,9 @@ One row per finding, by its permanent ID, in severity order. The table is an ind
   - Composer audit: yes — N vulnerable packages
   - npm audit: skipped (no source for `dist/`)
 - **Ignored (gitignore/distignore):** …, vendor/node_modules skipped
-- **Sections audited:** auth/authz ✓ · nonces ✓ · IDOR ✓ · sanitize/escape ✓ · SQLi ✓ · file-ops ✓ · SSRF ✓ · deserialization ✓ · secrets ✓ · error-disclosure ✓ · ABSPATH ✓ · perf ✓ · standards ✓ · integration ✓ (or n/a — no shared-data companion) · FP-traps ✓
+- **Reproduce:** run on <local site> / not run — <reason>; Critical and High without a `Reproduced.` line: <IDs>
+- **Scope of the diff:** whole plugin / `<base>..<head>` (<n> commits, <n> files) — omit for a whole-plugin audit
+- **Sections audited:** auth/authz ✓ · admin-post ✓ · roles/caps ✓ · REST meta ✓ · XML-RPC ✓ · nonces ✓ · IDOR ✓ · sanitize/escape ✓ · query-arg reflection ✓ · SQLi ✓ · file-ops ✓ · archives ✓ · SSRF ✓ · deserialization ✓ · secrets ✓ · error-disclosure ✓ · ABSPATH ✓ · personal data ✓ · redirects ✓ · block editor ✓ · multisite ✓ (or n/a) · CORS ✓ · perf ✓ · standards ✓ · integration ✓ (or n/a — no shared-data companion) · FP-traps ✓
 
 ---
 
@@ -127,6 +129,8 @@ What breaks. Why the current code doesn't protect against it.
 
 **Reproduced.** *(optional — phase 5)* The fixture recipe: exact records + settings, and the before/after observed (e.g. "add one variant → validated; add a second → silently accepted; error surfaces one page later"). Include only when an environment was available; omit the line entirely otherwise. State once, up front, if the whole audit was static.
 
+**In range:** *(diff scope only)* yes / no, with a short reason when no.
+
 **Fix.**
 Concrete change. Often a code snippet:
 
@@ -146,6 +150,8 @@ if ( isset( $_POST['save'] ) ) {
     update_option( 'foo_settings', $settings );
 }
 ```
+
+**Access after fix:** Administrators (`manage_options`). *(Every access-control fix; `shared-conventions.md` → Writing a fix. Add a line on stored data when existing rows need cleaning.)*
 
 ---
 
@@ -177,7 +183,7 @@ One sentence. No fix required (these are suggestions / context for the maintaine
 
 ## Verified false (appendix)
 
-- `<file>:<line>` — pattern that looked like X but isn't because Y. Listed
+- `<file>:<line>` — pattern that looked like X — guard at `<file>:<line>` / unreachable / core handles it: why. Listed
   so the next auditor doesn't re-flag it.
 
 False positives only: patterns that looked like a bug and are not. Withdrawn or superseded findings are not listed here or anywhere in the report (see `shared-conventions.md` → Finding IDs are permanent).
@@ -317,6 +323,8 @@ combined with other endpoints to escalate.
   test install seeded with one draft post titled "DRAFT-CONFIDENTIAL"; the
   draft title appeared in the response.
 
+Independently re-checked in source.
+
 **Fix.**
 Restrict to authenticated users with edit capability, OR scope query to
 publicly visible statuses only:
@@ -369,7 +377,7 @@ gaps:
 **Verified:** Read `Plugin.php:55–72`. Searched for any
 `register_activation_hook` — none present. Tested by deleting the
 table and hitting a frontend route that writes a relationship; got
-fatal.
+fatal. Independently re-checked in source.
 
 **Fix.**
 

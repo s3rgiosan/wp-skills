@@ -1,0 +1,19 @@
+TL;DR holds a code identifier
+TL;DR holds a finding ID
+TL;DR holds a file name
+TL;DR names a tool or process
+Counts says 3 high, the report has 2 high
+Top 3 to fix first has 2 items
+H2 is high but its evidence does not say 'independently re-checked in source'
+H3 is in the high numbering but the heading says MEDIUM
+H3: MEDIUM headings use 🟡, not 🟠
+M2: the [DECISION] callout does not state 'Default if unanswered'
+M2 has no 'Verified.' line
+unfilled placeholder <reasoning here>
+use allowlist / denylist
+secret value in clear text
+names an audit skill or its script (wp-plugin-code-audit)
+process word 'subagent'
+M1 is in the Summary table but has no finding heading
+H3 has a heading but no row in the Summary table
+L1: Summary priority 'Medium' does not match the heading severity LOW

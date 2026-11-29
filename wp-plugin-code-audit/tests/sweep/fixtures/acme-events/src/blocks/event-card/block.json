@@ -1,0 +1,11 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "acme-events/event-card",
+	"title": "Event card",
+	"attributes": {
+		"title": { "type": "string" }
+	},
+	"editorScript": "file:./edit.js",
+	"render": "file:./render.php"
+}
