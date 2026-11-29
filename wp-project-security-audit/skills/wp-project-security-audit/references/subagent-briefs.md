@@ -171,8 +171,9 @@ Section file: <SCRATCH>/sections/20-vulnerabilities.md
 ```text
 Goal: secrets and sensitive files in tracked files and git history, masked.
 <READ-ONLY block>
-Method: follow <SKILL>/references/secrets-scan.md. Keep only file:line from grep output; open each line yourself and
-write the masked form (name, file:line, first 4 characters + "…"). Separate public identifiers from secrets.
+Method: follow <SKILL>/references/secrets-scan.md. Run <PLUGIN_SKILL>/scripts/find-secrets.sh <PROJECT> <SCRATCH>/secrets
+(locations and masked values only); open each candidate line yourself and write the masked form (name, file:line,
+first 4 characters + "…"). Separate public identifiers from secrets.
 List candidate database dumps and archives (inventory.json → project.local_artifact_candidates: tracked, in history or
 on production) by name and size; never open them. Untracked local files are out of scope; leave them out entirely.
 Section file: <SCRATCH>/sections/30-secrets.md. Before finishing, grep your own section file for any run of 12 or more
@@ -290,8 +291,9 @@ Steps:
 0. Completeness across the pipeline: run the coverage check with every raw `candidates.tsv` (vulns, deps, libs) against
    all section files together (`python3 <SCRATCH>/work/coverage.py <list> <SCRATCH>/sections/*.md`). Any missing row goes
    back to its scanner, or the orchestrator traces it; a row is never dropped at the merge.
-1. Check each section file against the contract. Reject and rerun any that is missing sections, cites numbers without
-   a command, or contains an unmasked secret or a wp-config value.
+1. Check each section file against the contract. Rerun once any that is missing sections, cites numbers without
+   a command, or contains an unmasked secret or a wp-config value. A section that fails again leaves its area "not verified":
+   Method names the area, and no component it covers gets a clean verdict.
 2. Verify (SKILL.md → Verify): apply the project traps; open the source for every Critical and High and mark each
    "verified by orchestrator" or leave "scanner-cited" (never promote without reading the source). In the report, write
    the plain evidence labels (report-template.md → Evidence labels), never the internal statuses.

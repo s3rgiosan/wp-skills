@@ -87,6 +87,10 @@ Before marking active status unverified, check the project's own documentation (
 
 The script detects the root shape (wp-content repo, full site root, Bedrock-style `web/app`), reads plugin, theme, must-use and drop-in headers, guesses each component's bucket (git-tracked, `composer.lock` source, premium artifact), lists every lockfile, CI file, deploy script and exclude list, hosting hints, local artifacts by name, size and tracked status (only tracked or production ones are candidates: `references/inventory.md` §11), and orphaned must-use loaders. Active status per site comes from WP-CLI (read-only, `--skip-plugins --skip-themes`), then from a read-only database query of `active_plugins` per options table plus `active_sitewide_plugins` per network; if neither works, every component is `unverified`.
 
+When the project's local site is running and the owner approved it, the plugin skill's `scripts/hook-map.php` lists the runtime surface of each active custom component (plugin `SKILL.md` → Runtime hook map).
+
+Run the plugin skill's `scripts/tool-check.sh <project>` first (it installs and writes nothing) and record which steps can run in Appendix F (Method).
+
 **Ask the owner up front, in one message, before the sweeps:**
 
 1. The **production plugin and theme lists with versions, per site** (`wp plugin list` / `wp theme list` output, or an admin screenshot), or read-only production access.
@@ -97,6 +101,8 @@ The script detects the root shape (wp-content repo, full site root, Bedrock-styl
 6. An **approved plugin list**, if the organization keeps one (optional; `--approved`).
 7. Whether **live-site checks** against the production URL are authorized (optional; phase 6).
 8. Whether any **services** the audit would need (local database, local site) may be started. Default: no.
+
+When the owner cannot say whether a committed component is custom (question 4), mark it `ownership unknown` in the inventory, audit it as custom, and list it in Appendix D (Open questions for production).
 
 Record lockfile vs disk vs production version drift per component. Lookups use the production version.
 
@@ -114,7 +120,7 @@ The inventory also records platform state (PHP constraints, core version), unexp
 | Vendor compromise: closed plugins by the same author, supply-chain advisories, update endpoint hosts, known-good compare | `references/vendor-compromise.md` | manifests via `scripts/prod-check.sh manifest` |
 | Bundled libraries in **every** component (custom, committed and managed): jQuery and jQuery UI, sliders, lightboxes, document viewers, Select2, Moment, Lodash, Handlebars, TinyMCE copies and others, checked against each library's own advisories | `references/bundled-libraries.md` | `scripts/bundled-libs.sh --osv` |
 | Webroot exposure: every tracked top-level path and non-runtime file (docs, agent config, lockfiles, scripts, configs, dotfolders) that no deploy exclude list removes | `references/deploy-and-exposure.md` §2 | `inventory.sh` → `webroot-exposure.tsv` |
-| Secrets and sensitive files in tracked files and git history, masked | `references/secrets-scan.md` | grep recipes |
+| Secrets and sensitive files in tracked files and git history, masked | `references/secrets-scan.md` | plugin skill `scripts/find-secrets.sh` |
 | Deploy, CI and exposure: exclude-list coverage, CI log leakage, PHP under uploads, orphaned must-use loaders, logs and exports in web-readable paths, `wp-config.php` hardening (names and booleans only) | `references/deploy-and-exposure.md` | grep recipes |
 | Continuous dependency monitoring: Dependabot, Renovate or Snyk config, GitHub security alerts; missing monitoring is a finding | `references/dependency-audit.md` §5 | inventory signal |
 | PHP end of life against php.net's active releases | `references/inventory.md` §6 | `scripts/vuln-lookup.sh --php-version` |
@@ -268,6 +274,8 @@ Deltas:
 - **Standards reference (optional):** best-practice findings may cite 10up's public Engineering Best Practices (https://10up.github.io/Engineering-Best-Practices/) alongside the WordPress coding standards.
 
 Full skeleton and a fabricated worked example: `references/report-template.md`.
+
+**Before delivery,** run the plugin skill's `scripts/lint-report.sh` on the report, and deliver only when it reports no errors (plugin `references/shared-conventions.md` → Report → Check the report before delivery). It checks the project shape: required sections and appendices, prefixed IDs counted once across the body and the annexes, the By area line, and the evidence labels.
 
 ### Verdict
 
