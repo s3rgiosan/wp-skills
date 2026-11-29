@@ -29,7 +29,7 @@ The `REMEDIATION-<yyyy-mm-dd>.md` companion to an audit report. Write it beside 
 
 | ID | Severity | Status | What changed | Verified how | Current location |
 |---|---|---|---|---|---|
-| C1 | 🔴 Critical | Fixed (verified) | Added `check_admin_referer` + cap gate on the settings save. | Re-read source; confirmed nonce + `manage_options` both present and the old path unreachable. | `includes/Settings.php:212` |
+| C1 | 🔴 Critical | Fixed (verified) | Added `check_admin_referer` + cap gate on the settings save. | 1 re-traced · 2 replayed (fails on fix, succeeds on frozen copy) · 3 admin-post path, Subscriber · 4 stored data: none · 5 Administrators save settings. | `includes/Settings.php:212` |
 | H1 | 🟠 High | Fixed (verified) | Renamed `Foo` → `Acme_Foo` across the plugin. | Behaviour-neutrality diff: only the renamed identifiers changed (see `references/behaviour-neutrality-check.md`). | `includes/class-acme-foo.php` |
 | H2 | 🟠 High | Blocked on owner | — | — | (see Decisions) |
 | M3 | 🟡 Medium | Won't fix (accepted) | — | Owner accepts: legacy option kept for a downstream integration. Accepted by <role>, <date>. | `includes/Options.php:44` |
@@ -58,6 +58,7 @@ Carried from the report's "Decisions needed from the owner" table; kept here unt
 
 - **Start it before the first fix**, with every finding at **Open** and the frozen-copy path recorded — so the log exists the moment code starts moving.
 - **One row per finding**, keyed by the report's finding ID (C1, H1, M5, …). Don't renumber; the IDs are the shared vocabulary between the two documents.
+- **Security rows list the proof-ladder steps that ran** (`references/security-fixes.md`); a row without a replay says `verified in source only`.
 - **"Verified how" is mandatory for any Fixed row.** If you can't say how it was confirmed, it's Fixed (unverified) at best — a transient state, not a resting one.
 - **Owner-blocked and accepted findings never disappear.** They stay in the table with their reason/question so the history is honest about what was chosen versus fixed.
 - **New defects found while fixing are `N`-prefixed and declared at the top**, never given the next audit number — an `L10` in this log invents a finding the reader's frozen report doesn't have.
