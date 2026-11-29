@@ -30,3 +30,8 @@ echo "  \"Mark finding H1 fixed and verify it.\""
 echo "  \"Is this rename behaviour-neutral?\""
 echo "  \"Did that phpcbf run change any behaviour?\""
 echo ""
+if [ ! -d "$CLAUDE_CONFIG_DIR/skills/wp-plugin-code-audit" ]; then
+  echo "Note: $SKILL_NAME reads files from wp-plugin-code-audit (fix checks, reproduction)."
+  echo "      From the repo root: bash wp-plugin-code-audit/install.sh"
+  echo ""
+fi

@@ -1,0 +1,114 @@
+# Detection patterns for sweep.sh and guard-delta.sh.
+# One row per detection idea in references/security-checklist.md.
+# Columns (tab-separated): section, group, kind, regex, note.
+# kind: route = registers code that an outside request can reach; guard =
+#   authorization, nonce, sanitize, escape, prepare or direct-access check;
+#   sink = operation that does harm with unchecked data; widen = code that
+#   extends who can do what; source = untrusted input or a value to trace.
+# regex: Python re syntax, matched against one line at a time. No lookbehind.
+# Scope: a row applies to PHP files. A note that starts with [js], [json] or
+#   [all] (or a comma list such as [php,js]) sets the file types instead.
+#   js = .js .jsx .ts .tsx .mjs .cjs; json = block.json.
+section	group	kind	regex	note
+1.1	rest-route	route	register_rest_route\s*\(	REST route: read permission_callback and what the callback does
+1.1	permission-callback	guard	['\"]permission_callback['\"]\s*=>\s*(['\"][^_'\"]|[^'\"\s]|$)	permission_callback set to something other than a __return_* callback
+1.1	public-permission	widen	['\"]permission_callback['\"]\s*=>\s*['\"]__return_true['\"]	route open to every visitor
+1.2	ajax	route	add_action\s*\(\s*['\"]wp_ajax_	AJAX handler, nopriv included: check nonce and capability in the callback
+1.2	ajax-nopriv	route	add_action\s*\(\s*['\"]wp_ajax_nopriv_	public AJAX handler
+1.3	capability	guard	\bcurrent_user_can\s*\(	capability check: confirm the capability fits the action
+1.3	user-can	guard	\b(user_can|current_user_can_for_site|current_user_can_for_blog|author_can)\s*\(	capability check for a given user or site
+1.5	request-id	source	\$_(GET|POST|REQUEST)\[\s*['\"]?(id|post_id|user_id|order_id|customer_id|item_id|attachment_id)['\"]?\s*\]	record ID from the request: needs a record-level check
+1.6	auth-header	source	(?i)(HTTP_AUTHORIZATION|get_header\s*\(\s*['\"](authorization|x-api-key|x-[a-z-]*signature)|Bearer )	hand-rolled token authentication
+1.6	jwt	source	(?i)(firebase.JWT|JWT::decode|jwt_decode)	JWT decode: pinned algorithm, expiry
+1.6	hmac	source	\bhash_hmac\s*\(	HMAC: compare with hash_equals()
+1.6	hash-equals	guard	\bhash_equals\s*\(	constant-time comparison
+1.7	admin-post	route	add_action\s*\(\s*['\"]admin_post_	admin-post handler, nopriv included
+1.7	admin-post-nopriv	route	add_action\s*\(\s*['\"]admin_post_nopriv_	public admin-post handler
+1.7	admin-post-target	source	admin-post\.php	[php,js] form or link that posts to admin-post.php: find its handler
+1.7	admin-page	route	\badd_(menu|submenu|options|management|theme|users|dashboard)_page\s*\(	admin page: the menu capability does not protect the form handler
+1.8	is-admin-gate	guard	if\s*\(\s*!?\s*is_admin\s*\(\s*\)	is_admin() is not authorization
+1.8	logged-in-gate	guard	\bis_user_logged_in\s*\(	is_user_logged_in() is a Subscriber gate
+1.9	user-write	widen	\b(wp_insert_user|wp_update_user|wp_create_user)\s*\(	user write: role must not come from the request
+1.9	role-write	widen	->(set_role|add_role|add_cap|remove_cap)\s*\(|\badd_role\s*\(	role or capability write
+1.9	capability-meta	widen	capabilities['\"]|wp_capabilities|user_level	direct write of the roles meta
+1.9	profile-hook	route	add_action\s*\(\s*['\"](edit_user_profile_update|personal_options_update|profile_update|user_register)['\"]	profile-save handler: every role can save its own profile
+1.9	cap-filter	widen	add_filter\s*\(\s*['\"](editable_roles|map_meta_cap|user_has_cap)['\"]	capability filter
+1.10	register-meta	route	\bregister_(post_|term_)?meta\s*\(	meta registration: show_in_rest, auth_callback, sanitize_callback
+1.10	meta-auth	guard	['\"]auth_callback['\"]	meta auth_callback
+1.11	xmlrpc	route	add_filter\s*\(\s*['\"]xmlrpc_methods['\"]	plugin XML-RPC method: needs login() and a capability check
+2.1	nonce-create	source	\b(wp_nonce_field|wp_create_nonce|wp_nonce_url)\s*\(	nonce issued: match it to a check in the handler
+2.1	nonce-verify	guard	\bwp_verify_nonce\s*\(	nonce check
+2.1	nonce-admin-referer	guard	\bcheck_admin_referer\s*\(	nonce check
+2.1	nonce-ajax-referer	guard	\bcheck_ajax_referer\s*\(	nonce check
+2.2	nonce-ignored	sink	^\s*wp_verify_nonce\s*\(	wp_verify_nonce() result discarded
+2.2	ajax-referer-nodie	sink	\bcheck_ajax_referer\s*\([^;]*,\s*false\s*\)	check_ajax_referer() with die = false: the caller must use the result
+3.1	superglobal	source	\$_(GET|POST|REQUEST|COOKIE|SERVER|FILES)\b	request data: sanitize at the boundary
+3.1	request-input	source	\bfilter_input\s*\(|php://input|->get_(param|params|json_params|body_params|query_params|file_params|body)\s*\(	request data read through a helper or WP_REST_Request
+3.1	sanitize	guard	\bsanitize_[a-z_]+\s*\(	sanitize function
+3.1	cast	guard	\b(absint|intval|floatval|boolval)\s*\(|\((int|integer|float|bool)\)\s*\$	numeric or boolean cast
+3.1	arg-callback	guard	['\"](sanitize_callback|validate_callback)['\"]	argument or setting callback
+4.1	echo	sink	\b(echo|print)\b	output: confirm each value is escaped for its context
+4.1	short-echo	sink	<\?=	short echo tag
+4.1	printf	sink	\b(printf|vprintf)\s*\(	formatted output
+4.1	i18n-echo	sink	\b(_e|_ex)\s*\(	translation echoed without escape
+4.1	escape	guard	\besc_[a-z_]+\s*\(	escape function
+4.1	kses	guard	\bwp_kses[a-z_]*\s*\(	HTML allowlist filter
+4.4	query-arg	sink	\b(add|remove)_query_arg\s*\(	reflects the request URI without a base URL; needs esc_url() at output
+5.1	wpdb-read	sink	wpdb->(query|get_results|get_var|get_row|get_col)\s*\(	direct query: needs prepare() for any interpolation
+5.1	wpdb-write	sink	wpdb->(insert|update|delete|replace)\s*\(	table write: trace the data and the table name
+5.1	prepare	guard	wpdb->prepare\s*\(	prepared query
+5.2	prepare-interpolation	sink	prepare\s*\(\s*\"[^\"]*\$	variable interpolated before prepare() sees it
+5.3	like-raw	sink	\bLIKE\s+['\"]?%?\{?\$	LIKE value without esc_like() and a placeholder
+5.4	in-list	sink	\bIN\s*\(\s*(['\"]\s*\.\s*implode|\{?\$)	IN () list built from a variable
+5.5	identifier-placeholder	sink	prepare\s*\(.*%i	%i placeholder: Requires at least must be 6.2 or later
+6.1	file-op	sink	\b(file_get_contents|file_put_contents|fopen|unlink|copy|rename|readfile|fpassthru)\s*\(	file operation: check the path for traversal
+6.1	include-var	sink	\b(include|require)(_once)?\b[^;]*\$	include or require with a variable path
+6.2	upload	sink	\b(move_uploaded_file|wp_handle_upload|wp_handle_sideload|wp_upload_bits|media_handle_upload|media_handle_sideload)\s*\(	file upload: type allowlist, storage location
+6.2	upload-mimes	widen	add_filter\s*\(\s*['\"](mime_types|upload_mimes|wp_check_filetype_and_ext)['\"]	widened upload types
+6.2	filetype-check	guard	\bwp_check_filetype(_and_ext)?\s*\(	file type check
+6.4	archive	sink	\bunzip_file\s*\(|ZipArchive|->extractTo\s*\(|PharData|getNameIndex|statIndex	archive extraction: entry names, target folder
+7	remote	sink	\bwp_remote_(get|post|head|request)\s*\(	HTTP request: SSRF when the URL is user-controlled
+7	raw-http	sink	\b(curl_init|curl_exec|fsockopen|stream_socket_client)\s*\(	HTTP request outside the WordPress HTTP API
+7	safe-remote	guard	\bwp_safe_remote_(get|post|head|request)\s*\(	HTTP request that rejects local and private hosts
+8	unserialize	sink	(^|[^a-zA-Z_])unserialize\s*\(	object injection when the data is not trusted
+8	maybe-unserialize	sink	\bmaybe_unserialize\s*\(	object injection when the data is not trusted
+8	phar	sink	phar://	phar stream wrapper
+9.1	hardcoded-secret	sink	(?i)(api[_-]?key|secret|password|token)['\"]?\s*(=>|=|,)\s*['\"][A-Za-z0-9_\-]{16,}	[php,js] hardcoded credential
+9.1	key-shape	sink	AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_\-]{35}|sk_live_[0-9A-Za-z]{10,}|gh[pousr]_[A-Za-z0-9]{20,}|glpat-[A-Za-z0-9_\-]{20,}|xox[baprs]-[A-Za-z0-9\-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY	[all] string with the shape of a provider key
+9.2	secret-option	sink	(?i)\b(add|update|get)_option\s*\(\s*['\"][^'\"]*(key|secret|token|password)	stored credential: autoload, form echo, encryption
+9.3	secret-in-output	sink	(?i)\b(echo|print|die|wp_die|wp_send_json_error)\b.*\$\w*(api_key|secret|token|password)	credential in a response or an error message
+10	shortcode	route	\badd_shortcode\s*\(	shortcode: Contributors control its attributes
+10	the-title	sink	\bthe_title\s*\(	the_title() does not escape
+11.1	die-exit	sink	\b(die|exit)\s*\(	die() or exit() in an AJAX or REST callback
+11.2	exception-message	sink	->getMessage\s*\(	exception text returned to the client
+11.2	db-error	sink	wpdb->last_error	database error returned to the client
+11.2	stack-trace	sink	\b(getTraceAsString|debug_backtrace|debug_print_backtrace)\b	stack trace in a response
+11.3	debug-leftover	sink	\b(phpinfo|var_dump|print_r|var_export|error_reporting)\s*\(|ini_set\s*\(\s*['\"]display_errors	debug code in a shipped path
+11.3	console-log	sink	\bconsole\.(log|debug)\s*\(	[js] console output in shipped JS
+12	abspath	guard	defined\s*\(\s*['\"](ABSPATH|WPINC|WP_UNINSTALL_PLUGIN)['\"]\s*\)	direct-access guard
+12	wp-load	route	\b(include|require)(_once)?\b[^;]*wp-(load|config|blog-header)\.php	file loads WordPress itself: reachable by direct request
+13	extract	sink	\bextract\s*\(	variable injection on user input
+13	parse-str	sink	\bparse_str\s*\(\s*[^,()]*\)	parse_str() without a result array
+13	xxe	sink	LIBXML_NOENT|LIBXML_DTDLOAD|libxml_disable_entity_loader\s*\(\s*false	external entities enabled
+13	dynamic-call	sink	\bcall_user_func(_array)?\s*\(	callable from user input
+13	code-exec	sink	\b(assert|create_function|eval|exec|passthru|pcntl_exec|popen|proc_open|shell_exec|system)\s*\(	code or shell execution
+13	preg-e	sink	preg_replace\s*\(\s*['\"]/.*/[a-zA-Z]*e[a-zA-Z]*['\"]	/e modifier; other delimiters need a manual read
+13	backtick	sink	`[^`]*\$	backtick shell command that interpolates a variable
+14	privacy-handler	guard	wp_privacy_personal_data_(exporters|erasers)	personal data exporter or eraser
+14	personal-data-write	sink	(?i)(wpdb->insert|update_user_meta|add_user_meta|update_post_meta|add_post_meta|fputcsv|file_put_contents)\s*\(.*(email|phone|\bip\b|ip_address|remote_addr|address|user_agent)	personal data stored: exporter and eraser
+15	redirect	sink	\bwp_redirect\s*\(|header\s*\(\s*['\"]Location	redirect: trace the target
+15	safe-redirect	guard	\bwp_safe_redirect\s*\(|\bwp_validate_redirect\s*\(	redirect limited to allowed hosts
+15	redirect-hosts	widen	add_filter\s*\(\s*['\"]allowed_redirect_hosts['\"]	allowed redirect hosts widened
+15	host-header	source	\$_SERVER\[\s*['\"](HTTP_HOST|SERVER_NAME|HTTP_X_FORWARDED_HOST)['\"]	host header trusted
+16	block-render	route	\"render\"\s*:	[json] dynamic block render file
+16	render-callback	route	\brender_callback\b	dynamic render callback
+16	block-attributes	source	\$attributes\[|\$block->context\[	block attribute: any post editor sets it
+16	editor-html	sink	RawHTML|dangerouslySetInnerHTML|innerHTML\s*=|outerHTML\s*=|insertAdjacentHTML\s*\(	[js] string inserted as HTML
+16	style-php	sink	style=['\"][^'\"]*<\?php	PHP value inside a style attribute
+16	wrapper-attributes	guard	\bget_block_wrapper_attributes\s*\(	escapes values, not keys
+17	switch-blog	sink	\bswitch_to_blog\s*\(	site switch: site ID source, matching restore
+17	restore-blog	guard	\brestore_current_blog\s*\(	site switch restored
+17	network-cap	guard	manage_network(_options|_plugins|_users|_themes)?\b|\bis_super_admin\s*\(	network capability
+17	site-option	sink	\bupdate_site_option\s*\(	network setting write: needs a network capability
+18	cors-send	widen	Access-Control-Allow-(Origin|Credentials)	CORS header
+18	cors-filter	widen	add_filter\s*\(\s*['\"](rest_pre_serve_request|allowed_http_origins|http_origin)['\"]	CORS filter

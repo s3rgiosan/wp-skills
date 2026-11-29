@@ -71,6 +71,8 @@ Plus the **remediation log**: a `REMEDIATION-<yyyy-mm-dd>.md` companion with one
 | **`references/behaviour-neutrality-check.md`** | Token-stream diff script + how to read the result (empty / rename-only / not-neutral) |
 | **`references/id-coverage-check.md`** | Bidirectional finding-ID set-diff between report and log — catches coverage gaps and invented IDs |
 | **`references/remediation-log-template.md`** | The `REMEDIATION-<yyyy-mm-dd>.md` companion-document skeleton |
+| **`references/security-fixes.md`** | Proof ladder for security fixes |
+| **`scripts/cvss.py`** | CVSS 3.1 base score from a vector; flags a stated score that does not match |
 
 ---
 

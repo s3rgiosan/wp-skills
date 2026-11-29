@@ -13,7 +13,7 @@ description: >
   request", "review <PR URL> against <ticket>", "draft review comments for
   this PR", and follow-up rounds: "review updates on PR", "re-review this
   PR", "check the fixes on PR #12", "the author pushed fixes". Requires
-  wp-mnemon.
+  wp-mnemon and wp-plugin-code-audit.
 ---
 
 # WordPress PR Review
@@ -21,6 +21,8 @@ description: >
 Reviews one pull request the way a senior engineer who knows the project would: against what the change was meant to do and against how the touched code actually works. Every finding is validated against that context, then re-checked by a fresh verifier before it reaches the review doc. The deliverable is a review doc the user edits and posts.
 
 > **Requires `wp-mnemon`.** Touched plugins and themes are mapped with wp-mnemon before the review. Prefer the `wp-mnemon` subagent (from `wp-agents`) when its agent type is available: its docs persist in agent memory and are reused across reviews. Otherwise read wp-mnemon's `SKILL.md` and run its `scripts/` directly, without invoking it as a skill. Locate it by layout: after `install.sh`, `../wp-mnemon/` from this skill's folder; in a repo checkout, `../../../wp-mnemon/skills/wp-mnemon/`; after a marketplace install, find the installed `wp-mnemon` skill folder (do not guess a cache path).
+
+> **Requires `wp-plugin-code-audit` for `scripts/guard-delta.sh`** (checks that disappeared or got weaker, new ways in). Locate its folder the same way: `../wp-plugin-code-audit/`, `../../../wp-plugin-code-audit/skills/wp-plugin-code-audit/`, or the installed skill folder.
 
 Reference files, read when the step says so:
 
@@ -135,6 +137,8 @@ git -C "$WT/head" rev-parse HEAD    # must equal the head sha
 When `rev-parse HEAD` does not equal the head sha, stop and report.
 
 In the head worktree, read `CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`, lint configs (`phpcs.xml*`, `phpstan.neon*`, `.eslintrc*`, `eslint.config.*`, `.stylelintrc*`), and planning docs that mention the ticket, branch, or changed paths (for example `requirements/**/*.prd.md`, `docs/plans/`, ADRs). Their rules are review criteria.
+
+**Guard delta.** Run `bash <wp-plugin-code-audit folder>/scripts/guard-delta.sh <checkout> <baseRefOid>...<headRefOid> "$WT/delta"` (three dots: from the merge base, so commits on the target branch do not show) and read `"$WT/delta/guard-delta.md"` before the diff: checks that disappeared, checks made weaker, new ways in (including new PHP files with no direct-access guard), and dependency changes. Moved, reformatted and re-commented lines are left out. Every item gets a verdict in the review: a finding, or a line in the reviewer notes saying why it is fine.
 
 ## Step 4: Map touched components with wp-mnemon
 

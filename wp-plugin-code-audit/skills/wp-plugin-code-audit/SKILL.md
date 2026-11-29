@@ -121,6 +121,8 @@ When the target is third-party code committed to a site's repository (outside it
 
 - `register_rest_route` with `permission_callback` missing or `__return_true`, and what the callback does (`security-checklist.md` §1.1);
 - `wp_ajax_nopriv_` handlers, and `wp_ajax_` handlers without a capability check or nonce (§1.2, §2);
+- `admin_post_` and `admin_post_nopriv_` handlers, and plugin XML-RPC methods (`xmlrpc_methods`) (§1.7, §1.11);
+- role and capability writes: a role from the request, `wp_capabilities` meta, profile-save handlers, `user_has_cap` / `map_meta_cap` grants (§1.9);
 - hand-rolled token checks on REST or AJAX endpoints (§1.6);
 - file paths built from request input in `include` / `require`, `file_get_contents`, `fopen`, `unlink`, `readfile` (§6);
 - `unserialize` / `maybe_unserialize` on request data, cookies, or options a low role can write (§8);
@@ -130,11 +132,36 @@ When the target is third-party code committed to a site's repository (outside it
 
 Say in Scope that it was a hotspot pass and list the classes covered. Fix lines follow the "committed or already modified" row of the ownership table (`references/shared-conventions.md` → Fix guidance by ownership).
 
+### Runtime hook map (optional)
+
+Run it when the sweep's REST, AJAX and admin-post counts do not explain what the plugin registers, and only on an approved local site with the plugin active:
+
+```bash
+wp eval-file - <plugin-dir-name> < scripts/hook-map.php > <out-dir>/hook-map.json
+```
+
+The JSON lists, with the `file:line` of each callback: REST routes and their effective `permission_callback` (`none`, `open` or the callable), AJAX and `admin_post_` handlers, shortcodes, settings and meta with their sanitize and auth callbacks, cron hooks, and `xmlrpc_methods` callbacks. Compare it with the sweep's hits; read every entry the sweep did not list. When a WP-CLI wrapper does not pass STDIN through, copy the file to a temporary path inside the site (not inside the plugin), pass that path to `wp eval-file`, and delete it afterwards.
+
+The script writes nothing. Loading the REST server fires `rest_api_init`, so the plugins' route code runs as it would for any REST request. Hooks added only on admin screens are not in the map. Scope says whether the map ran, and why not when it did not.
+
+### Diff scope (changes since a release, or a ref range)
+
+When the user asks for what changed ("since the last release", "between 1.4.0 and this branch"), audit the range instead of the whole plugin. This is the pre-release check for the plugin's own repository; pull requests go to `wp-pr-review`.
+
+1. **Resolve the range.** The user names the base ref, for example the last release tag. Run `bash scripts/range.sh <plugin-dir> <out-dir> --base <ref> [--head <ref>]`, with `<out-dir>` outside the plugin. It writes `scope.json` (refs, SHAs, counts, warnings) and `changed.json` (each changed file with its status and new line ranges), and prints a confirmation block with warnings. Show the block to the user and wait for a yes before going on.
+2. **Read the guard delta first.** Run `bash scripts/guard-delta.sh <plugin-dir> --scope <out-dir>/scope.json <out-dir>` and read `guard-delta.md`: checks that disappeared, checks made weaker, new ways in, dependency changes. Every item there gets a verdict in the report, as a finding or in Verified false.
+3. **Hunt from the changed hunks outward.** Start at each changed hunk and trace into unchanged code: new code that reaches an old, unguarded sink is a finding of the range. Run the tool scan on the changed files.
+4. **Mark each finding.** Add an `In range:` line: `yes` when the defect is in the changed lines, `no` with a short reason otherwise (for example "old code, reached from new code at `includes/Api.php:40`"). Scope names the range (`<base>..<head>`, commits, files).
+
+The verdict covers the range. Findings with `In range: no` are listed too, and the verdict reasoning says whether any of them blocks the release.
+
 ---
 
 ## 2. Tool scan
 
 Run what's available; don't block on absence. Pure-read fallback works.
+
+**Start with the tool check.** `bash scripts/tool-check.sh <plugin-dir>` installs nothing and writes nothing. It prints the tools found, which audit steps can run (tool scan, history secrets scan, runtime inventory, reproduce, report checker), and what each missing tool would add. Record the result in Scope → Tools run. Never install anything into the audited code.
 
 | Tool | Command | Catches |
 |---|---|---|
@@ -156,25 +183,27 @@ Details + interpretation: `references/tooling.md`.
 
 ## 3. Manual read
 
+**Start from the sweep.** `bash scripts/sweep.sh <plugin-dir> <out-dir>` (out-dir outside the plugin) runs every pattern in `scripts/patterns.tsv`, one row per checklist detection, tagged with its section number. It writes one hit file per section and group, with secret-shaped strings masked, and a `sweep.md` with: hit counts per section (zero rows included, for the report's "Sections audited" line), and bundled packages with a released column. The sweep lists where to look. It is not the audit: every section below still gets read, and a section with zero hits is still checked by hand for what a line pattern cannot see (calls split over several lines, dynamic hook names).
+
 Tools catch patterns; people catch intent. Read in this order:
 
 1. **Main plugin file** — header, constants, autoloader, hook registrations.
 2. **Activation / deactivation / uninstall hooks** — DB schema, options, capabilities, cron unscheduling.
 3. **REST routes** — every `register_rest_route`. Inspect `permission_callback`, argument validation (`args`), response shape (does it leak meta?).
-4. **AJAX handlers** — every `wp_ajax_*` and `wp_ajax_nopriv_*`. Capability + nonce + sanitization.
+4. **AJAX, admin-post and XML-RPC handlers** — every `wp_ajax_*`, `wp_ajax_nopriv_*`, `admin_post_*`, `admin_post_nopriv_*` and `xmlrpc_methods` method. Capability + nonce + sanitization inside the handler; a capability on the menu page does not protect the handler.
 5. **Admin pages + form handlers** — Settings API or hand-rolled? Nonces, caps, `register_setting()` sanitize callbacks.
 6. **DB queries** — every `$wpdb->query`, `->get_results`, `->get_var`, `->prepare`, `->insert`, `->update`, `->delete`. Trace inputs.
 7. **File ops** — `file_get_contents`, `file_put_contents`, `fopen`, `unlink`, `move_uploaded_file`, `wp_handle_upload`, `wp_upload_bits`. Path traversal? Extension allowlist?
 8. **HTTP egress** — `wp_remote_*`. SSRF if URL is user-controlled.
 9. **Deserialization** — `unserialize`, `maybe_unserialize` on user-controllable or low-trust stored data → object injection.
-10. **Capability checks** — every `current_user_can`. Missing? Wrong cap (`read` instead of `manage_options`)?
+10. **Capability checks** — every `current_user_can`. Missing? Wrong cap (`read` instead of `manage_options`)? `is_admin()` or `is_user_logged_in()` used as a gate? Roles or capabilities written from request data?
 11. **i18n** — translation functions used? Text domain matches plugin slug? Late-init load (post `init`)?
 12. **Cron** — `wp_schedule_event` registrations. Cleared in deactivation? Hook callback registered before scheduling?
 13. **Companion source (conditional)** — when Discover's "who else writes this data?" named a companion plugin that touches the same data, **read that companion's source for the shared-data path.** This class of finding is invisible from the audited plugin alone. Trigger only; not "read every other plugin." See `references/integration-checklist.md`.
 
 Apply the five checklists. **Traverse every section of every checklist; don't skim and assume coverage.** A common audit failure is forgetting to read a reference file end-to-end and missing entire categories (secrets storage, IDOR, ABSPATH guards, error-response disclosure).
 
-- `references/security-checklist.md` — auth, nonces, caps, **IDOR**, **hand-rolled token auth**, sanitize, escape, SQLi, CSRF, SSRF, file ops, deserialization, **code-execution sinks**, secrets in code, **stored credentials**, **error response & info disclosure**, **direct file access**, **personal data without exporters or erasers**.
+- `references/security-checklist.md` — rating by role (`unfiltered_html`, chains), auth, nonces, caps, **IDOR**, **hand-rolled token auth**, **`admin_post_` handlers**, **role and capability writes**, **REST meta**, **XML-RPC methods**, sanitize, escape, **`add_query_arg()` reflection**, SQLi, CSRF, SSRF, file ops, **archive extraction**, deserialization, **code-execution sinks**, secrets in code, **stored credentials**, **error response & info disclosure**, **direct file access**, **personal data without exporters or erasers**, **open redirects**, **block editor sinks**, **multisite**, **cross-origin requests**.
 - `references/performance-checklist.md` — autoloaded options, expensive queries, missing indexes, transients without TTL, cache-thrashing hooks, cron storms, enqueue scope, asset weight.
 - `references/standards-checklist.md` — WPCS rules, function/class prefixing, i18n, deprecated APIs, plugin header completeness, GPL compatibility.
 - `references/integration-checklist.md` — cross-plugin coupling invisible from a single plugin: companions writing shared data via direct SQL (hooks never fire), stored foreign IDs vs record-duplicating layers, hook-ordering races, cache staleness, WooCommerce HPOS / Cart-Checkout-Blocks declarations. **Conditional — apply only when a companion touches the same data.**
@@ -194,6 +223,8 @@ Trace every candidate finding through source before it enters the report. The pe
 
 Where an environment is available, build the smallest fixture that triggers the top findings and capture before/after. Run it after Verify, never in its place. Rules: `references/shared-conventions.md` → Reproduce.
 
+For security findings, prove every Critical and High when an approved local site exists, with `references/security-reproduction.md` (when a result counts: a twin request and a sink-log marker; wrong code, wrong identity and wrong place to look; recording; the run ledger for teardown). When it does not run, Scope says why and lists the unproven Critical and High IDs.
+
 ---
 
 ## 6. Report
@@ -202,8 +233,9 @@ Read `references/shared-conventions.md` → Report before writing. It covers whe
 
 Plugin specifics:
 
-- **Filename:** `AUDIT-<yyyy-mm-dd>.md`; same-day re-audit `AUDIT-<yyyy-mm-dd>-<HHMM>.md`. Git-ignore pattern: `AUDIT-*.md`.
+- **Filename:** `AUDIT-<yyyy-mm-dd>.md`; same-day re-audit `AUDIT-<yyyy-mm-dd>-<HHMM>.md`. Check that the report is ignored; if not, use a dedicated report folder with its own `.gitignore` (`references/shared-conventions.md` → Where to write the report).
 - **Full skeleton:** `references/report-template.md`.
+- **Before delivery:** run `bash scripts/lint-report.sh <report>` from this skill's directory, and deliver only when it reports no errors (`references/shared-conventions.md` → Report → Check the report before delivery).
 
 Required section order:
 
@@ -259,9 +291,17 @@ The report is the start of the work, not the end — findings get fixed, the own
 - `references/standards-checklist.md` — WPCS + WordPress.org plugin guidelines.
 - `references/integration-checklist.md` — cross-plugin coupling and platform compatibility declarations (conditional; applies when a companion writes the same data or a layer duplicates referenced records).
 - `references/false-positive-traps.md` — verification procedures for SQLi, nonce, escape, sanitize.
+- `references/security-reproduction.md` — proving security findings on an approved local site: when a result counts, the three ways a probe misleads (wrong code, wrong identity, wrong place to look), the sink log and where each class shows its effect, recording, and the run ledger.
 - `references/report-template.md` — full `AUDIT-<yyyy-mm-dd>.md` template with worked examples.
 - `references/tooling.md` — PHPCS / PHPStan / Plugin Check commands + interpretation.
 - `references/remote-fetch.md` — fetching plugins from wp.org slug or GitHub URL.
+- `scripts/lint-report.sh` — read-only checker for a written plugin, theme or project report. Shared with `wp-theme-code-audit` and `wp-project-security-audit`.
+- `scripts/tool-check.sh` — which tools and phases are available; installs nothing.
+- `scripts/sweep.sh` + `scripts/patterns.tsv` — runs every checklist detection at once; hit files per section, bundled code. `patterns.tsv` is the single pattern list, shared with `guard-delta.sh`.
+- `scripts/guard-delta.sh` — for a diff: checks that disappeared or got weaker, new ways in, dependency changes. Used by the diff scope and by `wp-pr-review`.
+- `scripts/range.sh` — resolves a diff scope (`<base>..<head>`) and prints a confirmation block.
+- `scripts/find-secrets.sh` — secrets in tracked files and git history, locations and masked values only. Shared with `wp-project-security-audit`.
+- `scripts/hook-map.php` — runtime REST, AJAX, admin-post, shortcode, settings, meta, cron and XML-RPC surface of one plugin, via `wp eval-file`.
 
 ---
 

@@ -90,6 +90,10 @@ Rules:
 - **Review each fix branch before marking it verified (optional).** When Claude Code's built-in `/security-review` is available, run it on the branch that carries the fix. It reviews the diff, which is exactly the fix's scope, and catches a fix that introduced a new issue. Its output is candidates: anything real that the audit didn't report becomes an `N` finding (see below), never a new audit ID.
 - **Implement structural fixes idiomatically.** When a fix reshapes code rather than patching a line, consult `wp-plugin-development` if it is installed. It is not required.
 
+### Security fixes need more than a re-read
+
+For a security finding, **Fixed (verified)** records the steps of the proof ladder that ran: source re-trace, the same probe replayed against the fix with the frozen copy as control, variants aimed at the fix, stored data, and a feature check for every role on the fix's `Access after fix:` line. A fix that skipped the replay says `verified in source only`. Details: `references/security-fixes.md`. When a fix needs a CVSS vector (for example for an advisory), `scripts/cvss.py` checks that its score matches.
+
 ### Findings discovered during remediation get their own namespace
 
 While fixing, someone spots a further defect the audit didn't catch. Do **not** call it `L10` and carry on — the reader's frozen copy of the report has no `L10` and never will, so that invents a finding in a document they hold *and* falsely implies the audit found it.
@@ -118,6 +122,8 @@ When remediation is done (or paused), the log tells the owner exactly three thin
 - `references/behaviour-neutrality-check.md` — the token-stream diff script + workflow for proving renames / formatter runs / mechanical refactors changed no behaviour.
 - `references/id-coverage-check.md` — bidirectional finding-ID set-diff between the report and the log; catches coverage gaps and invented IDs.
 - `references/remediation-log-template.md` — the `REMEDIATION-<yyyy-mm-dd>.md` companion-document skeleton.
+- `references/security-fixes.md` — the proof ladder for security fixes.
+- `scripts/cvss.py` — CVSS 3.1 base score from a vector; exits 1 when a stated score does not match.
 
 ## Related skills
 

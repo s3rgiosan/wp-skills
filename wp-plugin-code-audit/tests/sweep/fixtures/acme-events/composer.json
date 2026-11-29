@@ -1,0 +1,11 @@
+{
+	"name": "acme/acme-events",
+	"require": {
+		"acme/http-client": "^1.2",
+		"acme/legacy-shim": "^0.9",
+		"acme/pdf-lib": "^2.0"
+	},
+	"require-dev": {
+		"acme/test-tools": "^3.0"
+	}
+}

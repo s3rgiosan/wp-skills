@@ -21,42 +21,20 @@ Phase 2 sweep over tracked files and git history. The component skills cover sec
 
 Distinguish before rating: a publishable key in front-end JS is expected; the matching secret key anywhere in the repo is a finding. When unsure whether a key is restricted, record it as an open question for production, not as a leak.
 
-## 2. Tracked files
+## 2. Tracked files and git history
+
+Run the plugin skill's secrets script. It holds one pattern list for every class in §1, scans tracked files and the whole git history (removed lines included), and writes locations and masked values only:
 
 ```bash
-cd /path/to/project
-git ls-files -z | xargs -0 grep -nIE \
-  "AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[baprs]-|gh[po]_[0-9A-Za-z]{20,}|glpat-|sk_live_|BEGIN [A-Z ]*PRIVATE KEY|https?://[^/ :]+:[^@ ]+@|(password|passwd|secret|token|api_?key)['\"]?\s*[:=]\s*['\"][^'\"]{8,}" \
-  -- 2>/dev/null \
-  | grep -v -E '/(vendor|node_modules)/' \
-  | sed -E 's/^([^:]+:[0-9]+):.*$/\1/' | sort -u > "$OUT/secrets/candidates.txt"
-wc -l < "$OUT/secrets/candidates.txt"
+bash <wp-plugin-code-audit skill directory>/scripts/find-secrets.sh /path/to/project "$OUT/secrets"
 ```
 
-The `sed` keeps only `file:line`. Open each candidate line yourself and write the masked form; never pipe matched values into a file.
+- `secrets.tsv`: mode (tree or history), class, `file:line` or `commit:file`, key name, masked value (first 4 characters and `…`). Public identifiers are their own class, `public-id`.
+- `sensitive-files.txt`: sensitive file names tracked now or only in history (keys and certificates, `.env*`, `wp-config.php`, `credentials.json`, `.htpasswd`, `auth.json`, `.npmrc`, dumps and backups). Names only; never open them.
+- `--rev-range <a>..<b>` limits history to a range; `--tree` or `--history` runs one mode.
+- With `gitleaks` on the machine, the script adds its redacted report as `gitleaks-redacted.json`. Its hits are candidates for the same classification. Install nothing into the project.
 
-Also list by name, without opening:
-
-```bash
-git ls-files | grep -Ei '(^|/)(\.env(\..+)?|.*\.pem|.*\.key|id_rsa.*|.*\.p12|.*\.pfx|auth\.json|\.npmrc|\.htpasswd|wp-config\.php|.*\.sql(\.gz)?|.*\.dump)$'
-```
-
-`auth.json` (Composer credentials) and `.npmrc` with `_authToken` are common and easy to miss.
-
-## 3. Git history
-
-A secret removed from the working tree is still in history, and still valid until rotated.
-
-```bash
-# Paths that ever existed and look sensitive (names only)
-git log --all --pretty=format: --name-only --diff-filter=A | sort -u \
-  | grep -Ei '(\.env|\.pem|\.key|id_rsa|auth\.json|\.npmrc|\.htpasswd|wp-config\.php|\.sql(\.gz)?|\.dump)$' > "$OUT/secrets/history-paths.txt"
-# Commits that added a line matching a secret pattern (commit and file only)
-git log --all -p -G "AKIA[0-9A-Z]{16}|BEGIN [A-Z ]*PRIVATE KEY|sk_live_|glpat-|gh[po]_[0-9A-Za-z]{20,}" --pretty=format:'commit %h' \
-  | grep -E '^(commit |\+\+\+ b/)' | sed 's#^+++ b/#  #' > "$OUT/secrets/history-hits.txt"
-```
-
-If `gitleaks` or `trufflehog` is installed, run it with redaction on (`gitleaks detect --redact`, `trufflehog git file://. --no-verification`) and treat the output as candidates. Do not install tools into the project.
+Open each candidate line yourself to classify it (§1: secret or public), and write only the masked form. A secret removed from the working tree is still in history, and still valid until rotated. `auth.json` (Composer credentials) and `.npmrc` with `_authToken` are common and easy to miss.
 
 ## 4. Database dumps and archives
 

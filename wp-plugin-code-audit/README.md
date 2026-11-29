@@ -137,7 +137,7 @@ Outputs a dated `AUDIT-<yyyy-mm-dd>.md` file (it asks where to write it — defa
 | File | Covers |
 |---|---|
 | **`SKILL.md`** | Audit phases, severity rubric, verdict rules, report section order |
-| **`references/security-checklist.md`** | Auth, nonces, capabilities, token auth, sanitize, escape, SQLi, file ops, SSRF, deserialization, code-execution sinks, secrets |
+| **`references/security-checklist.md`** | Rating by role, auth, nonces, capabilities, token auth, admin-post handlers, role writes, REST meta, XML-RPC, sanitize, escape, query-arg reflection, SQLi, file ops, archives, SSRF, deserialization, code-execution sinks, secrets, open redirects, block editor sinks, multisite, CORS |
 | **`references/performance-checklist.md`** | Autoloaded options, queries, transients, cron, HTTP API, asset enqueue, custom tables |
 | **`references/standards-checklist.md`** | WPCS rules, prefixing, i18n, plugin header, GPL, wp.org guidelines |
 | **`references/integration-checklist.md`** | Cross-plugin coupling (companions writing shared data via direct SQL, stored foreign IDs, hook races, cache staleness) + WooCommerce HPOS / Cart-Checkout-Blocks declarations — conditional |
@@ -145,6 +145,14 @@ Outputs a dated `AUDIT-<yyyy-mm-dd>.md` file (it asks where to write it — defa
 | **`references/report-template.md`** | Full `AUDIT-<yyyy-mm-dd>.md` template + worked examples |
 | **`references/tooling.md`** | PHPCS / PHPStan / Plugin Check / Composer audit / npm audit |
 | **`references/remote-fetch.md`** | Fetching plugins from wp.org slug or GitHub URL (with reproducibility metadata) |
+| **`references/security-reproduction.md`** | Proving security findings on an approved local site: when a result counts, wrong code / identity / place, the sink log, recording, run ledger |
+| **`scripts/lint-report.sh`** | Read-only check of a written report: sections, counts vs headings, Summary table, TL;DR rules, evidence labels, verdict, secrets. Serves plugin, theme and project reports. Tests: `bash tests/<script>/run.sh` |
+| **`scripts/tool-check.sh`** | Which tools and audit steps are available; read-only |
+| **`scripts/sweep.sh`** + **`scripts/patterns.tsv`** | Every checklist detection in one run: hits per checklist section, bundled code |
+| **`scripts/range.sh`** | Diff scope: `<base>..<head>` with a confirmation block |
+| **`scripts/guard-delta.sh`** | For a diff: checks that disappeared or got weaker, new ways in, dependency changes |
+| **`scripts/find-secrets.sh`** | Secrets in tracked files and git history, masked; sensitive files ever committed |
+| **`scripts/hook-map.php`** | Runtime REST, AJAX, admin-post, shortcode, settings, meta, cron and XML-RPC surface via `wp eval-file` |
 
 ---
 

@@ -2,7 +2,7 @@
 
 Phase 6, optional. Some exposure questions are answered fastest by asking the running site: is `/.env` served, is the uploads directory listable, which security headers are set, is there a WAF in front. These checks send a small number of ordinary, read-only HTTP requests.
 
-**Authorization comes first.** Run them only against a site the owner controls, after the owner has authorized them in writing for this audit (a message is enough; record who and when in Sources). Never against third-party sites, shared hosts you were not asked about, or staging systems the owner does not own. No login attempts, no form submissions, no fuzzing, no brute force, no load.
+**Authorization comes first.** Run them only against a site the owner controls, after the owner has authorized them in writing for this audit (a message is enough). Sources lists, for each authorization: the role that gave it (never a name), what it covers (the URLs), when, and how it was given. A later run needs its own authorization, so ask the owner again before it starts. Confirm the scope once more, in one line, before the first request. Never against third-party sites, shared hosts you were not asked about, or staging systems the owner does not own. No login attempts, no form submissions, no fuzzing, no brute force, no load.
 
 ---
 

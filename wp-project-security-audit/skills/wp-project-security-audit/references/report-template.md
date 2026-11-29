@@ -10,7 +10,7 @@ Plugin skill rules apply (plugin `references/shared-conventions.md` → Report: 
 
 - Project report: `PROJECT-SECURITY-AUDIT-<yyyy-mm-dd>.md`; same-day rerun `PROJECT-SECURITY-AUDIT-<yyyy-mm-dd>-<HHMM>.md`.
 - **The deliverable is that one file.** Component audits run with the plugin and theme skills, and their working reports may be written to the audit's working folder while the audit runs (outside the project, never next to the deliverable). They are merged into the report as annexes and are not part of the deliverable; the report never names or links them.
-- Git-ignore pattern to check and offer: `PROJECT-SECURITY-AUDIT-*.md`.
+- Git-ignore: check that the report is ignored; if not, use a dedicated report folder with its own `.gitignore` (plugin `references/shared-conventions.md` → Where to write the report).
 - Never inside the audited project's tracked tree unless the owner confirms it is ignored.
 
 ---

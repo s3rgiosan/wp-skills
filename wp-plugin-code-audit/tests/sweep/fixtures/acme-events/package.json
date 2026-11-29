@@ -1,0 +1,6 @@
+{
+	"name": "acme-events",
+	"private": true,
+	"dependencies": { "acme-date": "^1.0.0" },
+	"devDependencies": { "acme-build": "^2.0.0" }
+}

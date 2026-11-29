@@ -10,7 +10,7 @@ Plugin skill rules apply (ask first, default `.claude/`, never inside the theme 
 
 - Filename `THEME-AUDIT-<yyyy-mm-dd>.md`; same-day re-audit `THEME-AUDIT-<yyyy-mm-dd>-<HHMM>.md`.
 - Several themes audited in one engagement: `THEME-AUDIT-<slug>-<yyyy-mm-dd>.md`.
-- Git-ignore pattern to check and offer: `THEME-AUDIT-*.md`.
+- Git-ignore: check that the report is ignored; if not, use a dedicated report folder with its own `.gitignore` (plugin `references/shared-conventions.md` → Where to write the report).
 
 ---
 
@@ -150,7 +150,7 @@ effect is to extend `<script>` and `<iframe>` to Authors and Contributors.
 **Verified.** Read `inc/kses.php:12-31` and confirmed it is loaded unconditionally
 from `functions.php:22`. `wp user list --role=contributor --format=count` returned 3;
 `--role=author` returned 5. No other filter narrows the list (`grep -RnE
-"wp_kses_allowed_html" .` returns this file only).
+"wp_kses_allowed_html" .` returns this file only). Independently re-checked in source.
 
 **Reproduced.** Local install, Contributor account `test-contributor`: saved a draft
 containing `<script>document.title='kses-test'</script>`; the tag survived in
