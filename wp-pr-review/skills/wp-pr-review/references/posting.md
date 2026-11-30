@@ -2,7 +2,7 @@
 
 The verdict maps to a review event only here: Changes requested posts as `REQUEST_CHANGES` (or `COMMENT`), Passed with comments as `COMMENT` (or `APPROVE`), Passed as `APPROVE` (or `COMMENT`), as the user chose in Step 9.
 
-Post only after the user approves the exact text, the target PR, and the event in this run. Any change to the text, target, or event after approval needs a new approval. Post from the doc as it is on disk now: its **Summary comment**, **Inline comments**, and **Thread replies** sections, never the Reviewer notes. Post the replies after the review, one call each; never resolve a thread, the user does that.
+Post only after the user approves the exact text, the target PR, and the event in this run. Any change to the text, target, or event after approval needs a new approval. Post from the doc as it is on disk now: its **Summary comment**, **Inline comments**, and **Thread replies** sections, never the Reviewer notes. Post the replies after the review, one call each. Then resolve each own thread whose previous finding is **Fixed** in the doc and that is still unresolved (`isResolved` on GitHub, `resolved` on GitLab, from Step 2). The Step 9 approval names these threads. Leave Still open and Outdated threads, new comments, and threads started by others unresolved.
 
 ## GitHub
 
@@ -35,6 +35,12 @@ Thread reply, using the first comment's `databaseId`:
 gh api repos/<owner>/<repo>/pulls/<n>/comments/<comment id>/replies --method POST -f body='<reply>'
 ```
 
+Resolve a thread, using the thread `id` from the `reviewThreads` query:
+
+```bash
+gh api graphql -f query='mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}' -f id=<thread id>
+```
+
 ## GitLab
 
 GitLab has no single review call. Post the summary as a note, each inline comment as a discussion, then approve when chosen. Request changes posts as a note that states it.
@@ -53,6 +59,12 @@ Thread reply:
 glab api projects/<url-encoded path>/merge_requests/<n>/discussions/<discussion id>/notes --method POST -f body='<reply>'
 ```
 
+Resolve a thread:
+
+```bash
+glab api "projects/<url-encoded path>/merge_requests/<n>/discussions/<discussion id>?resolved=true" --method PUT
+```
+
 ## Failures
 
-On a failed post, show the exact error and ask before any retry. Report which comments were posted when a GitLab run fails part way.
+On a failed post, show the exact error and ask before any retry. Report what was posted when a run fails part way: which GitLab comments, or on either host which threads were resolved after the review posted. A GitLab fine-grained token needs the project permission Merge Request: Update to resolve a thread; without it the call returns 403 `insufficient_granular_scope`. Then name the threads for the user to resolve and ask them to add the permission.
