@@ -201,9 +201,9 @@ When it dropped or corrected a comment you believe is right, re-check that comme
 
 ## Step 9: Present and post
 
-Show the verdict, the comment headings with severities, the previous findings by status (on a later round), the thread replies, the dropped count, QA results, and the doc path. Then ask:
+Show the verdict, the comment headings with severities, the previous findings by status (on a later round), the thread replies, the own threads that the post resolves (previous findings marked Fixed), the dropped count, QA results, and the doc path. Then ask:
 
-"Post this review on PR #<n>?" with the events the verdict allows, plus **Don't post**: Changes requested offers **Post as Request changes** and **Post as Comment**; Passed with comments offers **Post as Comment** and **Post as Approve**; Passed offers **Post as Approve** and **Post as Comment**. On the user's own PR offer only Comment. Tell the user they can edit the doc first.
+"Post this review on PR #<n>?" with the events the verdict allows, plus **Don't post**: Changes requested offers **Post as Request changes** and **Post as Comment**; Passed with comments offers **Post as Comment** and **Post as Approve**; Passed offers **Post as Approve** and **Post as Comment**. On the user's own PR offer only Comment. A post answer also approves resolving the listed threads. Tell the user they can edit the doc first.
 
 On a post answer, re-read the doc (it may have changed) and follow `references/posting.md`.
 
