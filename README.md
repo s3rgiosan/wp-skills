@@ -115,6 +115,14 @@ Step-by-step guide to the WordPress admin for one audience role (editors, shop m
 
 **[→ Install wp-user-guide](./wp-user-guide/README.md)**
 
+### [wp-admin-pages](./wp-admin-pages)
+
+Modern wp-admin screens built the way WordPress 7 builds its own new screens (Fonts, Connectors): `@wordpress/boot` script-module pages with DataViews and DataForm, `Page` from `@wordpress/admin-ui`, `@wordpress/ui` components and `--wpds-*` design tokens, in a plugin built with `@wordpress/scripts`. Ships a webpack add-on that builds each page folder into script modules (each import loads as a script module, a classic `window.wp` script or a bundled package, as its own `package.json` declares) with `.asset.php` files that list both kinds of dependency, and a PHP class that adds the menu entries, loads the scripts and styles, registers module translations, preloads REST responses, passes PHP data and boots the page. A plugin adds a page by adding a folder with `page.json`, `route.js` and `content.js`. Includes a DataViews list page (Add modal, Edit side panel, empty state, snackbars) and a DataForm settings page.
+
+**Triggers on:** "admin page with DataViews", "modern admin page", "boot page", "settings screen with the design system", "DataForm settings page", "script module admin page", "Attempted to use WordPress script in a module", "plugin-wpds/no-token-fallback-values".
+
+**[→ Install wp-admin-pages](./wp-admin-pages/README.md)**
+
 ---
 
 ## Install via Claude Code plugin marketplace (recommended)

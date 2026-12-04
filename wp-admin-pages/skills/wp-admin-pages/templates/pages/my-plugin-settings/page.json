@@ -1,0 +1,7 @@
+{
+	"title": "Item settings",
+	"menuTitle": "Settings",
+	"parent": "my-plugin-items",
+	"capability": "manage_options",
+	"preload": [ "/wp/v2/settings" ]
+}

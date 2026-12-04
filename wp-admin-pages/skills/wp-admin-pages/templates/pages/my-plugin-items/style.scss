@@ -1,0 +1,81 @@
+/**
+ * Items page styles.
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+// Keep the primary row action visible: DataViews shows it only on row hover.
+.my-plugin-items .dataviews-view-table tr .dataviews-item-actions .components-button:not(.dataviews-all-actions-button) {
+	opacity: 1;
+}
+
+// Edit panel: a Modal docked to the right edge, full height.
+.my-plugin-edit-panel {
+	justify-content: flex-end;
+	align-items: stretch;
+
+	.components-modal__frame {
+		position: relative;
+		margin: var(--wpds-dimension-padding-lg) var(--wpds-dimension-padding-lg) var(--wpds-dimension-padding-lg) 0;
+		height: calc(100% - 2 * var(--wpds-dimension-padding-lg));
+		max-height: calc(100% - 2 * var(--wpds-dimension-padding-lg));
+		max-width: var(--wpds-dimension-surface-width-md);
+		border-radius: var(--wpds-border-radius-lg);
+		animation-name: none;
+
+		@media (prefers-reduced-motion: no-preference) {
+			animation-name: my-plugin-edit-panel-slide-in;
+			animation-duration: var(--wpds-motion-duration-md);
+			animation-timing-function: var(--wpds-motion-easing-balanced);
+		}
+	}
+
+	.components-modal__content {
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+		padding: 0;
+
+		> * {
+			display: flex;
+			flex-direction: column;
+			flex: 1;
+			min-height: 0;
+		}
+	}
+}
+
+.my-plugin-edit-panel__header {
+	flex: 0 0 auto;
+	padding: var(--wpds-dimension-padding-2xl) var(--wpds-dimension-padding-2xl) 0;
+}
+
+.my-plugin-edit-panel__content {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	padding: var(--wpds-dimension-padding-lg) var(--wpds-dimension-padding-2xl) var(--wpds-dimension-padding-xs);
+}
+
+.my-plugin-edit-panel__footer {
+	position: sticky;
+	bottom: 0;
+	flex: 0 0 auto;
+	padding: var(--wpds-dimension-padding-lg) var(--wpds-dimension-padding-2xl) var(--wpds-dimension-padding-2xl);
+
+	.components-button {
+		flex: 1;
+		justify-content: center;
+	}
+}
+
+@keyframes my-plugin-edit-panel-slide-in {
+
+	from {
+		transform: translateX(100%);
+	}
+
+	to {
+		transform: translateX(0);
+	}
+}
