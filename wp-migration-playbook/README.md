@@ -115,4 +115,4 @@ All five share the same fix: **measure first.** The playbook makes the measureme
 
 ## License
 
-[MIT](../LICENSE)
+[GPL-2.0-or-later](../LICENSE)

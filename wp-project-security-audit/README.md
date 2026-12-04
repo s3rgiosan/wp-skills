@@ -163,4 +163,4 @@ All scripts are read-only on the audited project. `inventory.sh`, `dep-audit.sh`
 
 ## License
 
-[MIT](../LICENSE)
+[GPL-2.0-or-later](../LICENSE)

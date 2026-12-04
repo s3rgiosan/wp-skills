@@ -123,4 +123,4 @@ The references hold only what holds for any design and for WordPress core. A sin
 
 ## License
 
-[MIT](../LICENSE)
+[GPL-2.0-or-later](../LICENSE)

@@ -95,4 +95,4 @@ The references describe the Claude design formats only. A single design's choice
 
 ## License
 
-[MIT](../LICENSE)
+[GPL-2.0-or-later](../LICENSE)

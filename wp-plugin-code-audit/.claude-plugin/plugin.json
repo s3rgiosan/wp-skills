@@ -1,6 +1,6 @@
 {
   "name": "wp-plugin-code-audit",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "description": "Verification-first code audit for WordPress plugins: security, performance, standards, wp.org guidelines, cross-plugin integration. Produces a markdown report with severity-sorted findings + GO / NO-GO / GO WITH FIXES verdict.",
   "author": {
     "name": "Sérgio Santos",
@@ -14,6 +14,6 @@
   ],
   "homepage": "https://github.com/s3rgiosan/wp-skills/tree/main/wp-plugin-code-audit",
   "repository": "https://github.com/s3rgiosan/wp-skills",
-  "license": "MIT",
+  "license": "GPL-2.0-or-later",
   "keywords": ["wordpress", "audit", "security", "performance", "wpcs", "plugin-review"]
 }

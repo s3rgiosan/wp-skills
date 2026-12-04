@@ -119,4 +119,4 @@ The [wp-mnemon subagent](https://github.com/s3rgiosan/wp-agents/tree/main/wp-mne
 
 ## License
 
-[MIT](../LICENSE)
+[GPL-2.0-or-later](../LICENSE)
