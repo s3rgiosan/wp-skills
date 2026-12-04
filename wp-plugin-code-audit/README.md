@@ -177,4 +177,4 @@ Outputs a dated `AUDIT-<yyyy-mm-dd>.md` file (it asks where to write it — defa
 
 ## License
 
-[MIT](../LICENSE)
+[GPL-2.0-or-later](../LICENSE)

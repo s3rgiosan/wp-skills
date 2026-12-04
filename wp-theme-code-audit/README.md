@@ -141,4 +141,4 @@ Shared material used from `wp-plugin-code-audit`: severity rubric, verdict rules
 
 ## License
 
-[MIT](../LICENSE)
+[GPL-2.0-or-later](../LICENSE)

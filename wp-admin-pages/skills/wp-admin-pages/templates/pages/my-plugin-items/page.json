@@ -1,0 +1,8 @@
+{
+	"title": "Items",
+	"submenuTitle": "All items",
+	"capability": "manage_options",
+	"icon": "dashicons-list-view",
+	"position": 30,
+	"dataGlobal": "myPluginItems"
+}

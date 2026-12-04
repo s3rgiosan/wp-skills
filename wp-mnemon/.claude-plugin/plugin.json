@@ -1,6 +1,6 @@
 {
   "name": "wp-mnemon",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Deep architectural analysis of WordPress plugins — what the plugin does, how it works, what triggers what, and how data flows. 13-phase workflow with structured output.",
   "author": {
     "name": "Sérgio Santos",
@@ -8,6 +8,6 @@
   },
   "homepage": "https://github.com/s3rgiosan/wp-skills/tree/main/wp-mnemon",
   "repository": "https://github.com/s3rgiosan/wp-skills",
-  "license": "MIT",
+  "license": "GPL-2.0-or-later",
   "keywords": ["wordpress", "plugin-analysis", "documentation", "hooks", "gutenberg"]
 }

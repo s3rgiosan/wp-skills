@@ -123,4 +123,4 @@ skills/wp-user-guide/
 
 ## License
 
-[MIT](../LICENSE)
+[GPL-2.0-or-later](../LICENSE)

@@ -1,6 +1,6 @@
 {
   "name": "wp-effort-estimation",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Structured development-effort estimates for WordPress tasks (and React surfaces of WordPress — Gutenberg, Interactivity API, headless WP).",
   "author": {
     "name": "Sérgio Santos",
@@ -8,6 +8,6 @@
   },
   "homepage": "https://github.com/s3rgiosan/wp-skills/tree/main/wp-effort-estimation",
   "repository": "https://github.com/s3rgiosan/wp-skills",
-  "license": "MIT",
+  "license": "GPL-2.0-or-later",
   "keywords": ["wordpress", "estimation", "planning", "story-points", "gutenberg"]
 }
