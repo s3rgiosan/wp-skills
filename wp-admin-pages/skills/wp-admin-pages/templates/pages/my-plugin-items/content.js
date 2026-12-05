@@ -1,7 +1,8 @@
 /**
  * Items page: a DataViews list with an Add modal, an Edit side panel, a
  * Delete action and an empty state. Items live in memory; the first set comes
- * from PHP through `window.myPluginItems`.
+ * from PHP through `window.myPluginItems`. The view is saved per user in the
+ * core user preferences, except the page and the search.
  *
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
@@ -22,6 +23,7 @@ import { useMemo, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { store as noticesStore } from '@wordpress/notices';
 import { EmptyState, Stack, Text } from '@wordpress/ui';
+import { useView } from '@wordpress/views';
 
 /**
  * Internal dependencies
@@ -301,7 +303,16 @@ function ItemsPage() {
 	const [ items, setItems ] = useState(
 		() => window.myPluginItems?.items ?? []
 	);
-	const [ view, setView ] = useState( DEFAULT_VIEW );
+	const [ queryParams, setQueryParams ] = useState( { page: 1, search: '' } );
+	const { view, updateView } = useView( {
+		kind: 'my-plugin',
+		name: 'items',
+		slug: 'all',
+		defaultView: DEFAULT_VIEW,
+		defaultLayouts: DEFAULT_LAYOUTS,
+		queryParams,
+		onChangeQueryParams: setQueryParams,
+	} );
 	const [ isAdding, setIsAdding ] = useState( false );
 	const [ editingId, setEditingId ] = useState( null );
 	const { createSuccessNotice } = useDispatch( noticesStore );
@@ -382,7 +393,7 @@ function ItemsPage() {
 				data={ data }
 				fields={ fields }
 				view={ view }
-				onChangeView={ setView }
+				onChangeView={ updateView }
 				actions={ actions }
 				paginationInfo={ paginationInfo }
 				defaultLayouts={ DEFAULT_LAYOUTS }

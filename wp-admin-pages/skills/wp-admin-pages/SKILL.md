@@ -31,7 +31,7 @@ Use the Settings API (`add_settings_section()`, `register_setting()` with a PHP 
 ## Requirements
 
 - WordPress 7.0 or later: the class calls `wp_set_script_module_translations()` (added in 7.0.0) and loads the `@wordpress/boot` script module from core. When core has no boot module, the page shows "This screen needs WordPress 7.0 or later."
-- `@wordpress/scripts` as the build. The add-on was built and tested with wp-scripts 37.3, webpack 5.113, `@wordpress/dataviews` 22.2, `@wordpress/admin-ui` 3.3, `@wordpress/ui` 0.28 on WordPress 7.1.5.
+- `@wordpress/scripts` as the build. The add-on was built and tested with wp-scripts 37.3, webpack 5.113, `@wordpress/dataviews` 22.2, `@wordpress/admin-ui` 3.3, `@wordpress/ui` 0.28, `@wordpress/views` 3.3 on WordPress 7.1.5.
 - Node.js `^22.22.2 || ^24.15.0 || >=26.0.0`, the range that `@wordpress/scripts` 37.3.0 declares in `engines`. `@wordpress/theme-build-tools` (ESM-only, `>=22.13.0`) adds the design-token fallbacks.
 
 ## Set up a plugin
@@ -44,7 +44,7 @@ Use the Settings API (`add_settings_section()`, `register_setting()` with a PHP 
 3. Install every `@wordpress/*` package that the pages import, plus the tools:
 
    ```bash
-   npm install @wordpress/admin-ui @wordpress/api-fetch @wordpress/components @wordpress/core-data @wordpress/data @wordpress/dataviews @wordpress/element @wordpress/i18n @wordpress/icons @wordpress/notices @wordpress/theme @wordpress/ui @wordpress/url
+   npm install @wordpress/admin-ui @wordpress/api-fetch @wordpress/components @wordpress/core-data @wordpress/data @wordpress/dataviews @wordpress/element @wordpress/i18n @wordpress/icons @wordpress/notices @wordpress/preferences @wordpress/theme @wordpress/ui @wordpress/url @wordpress/views
    npm install --save-dev @wordpress/scripts @wordpress/theme-build-tools
    ```
 
@@ -110,6 +110,7 @@ UI:
 - Wrap each stage in `Page` from `@wordpress/admin-ui` with `title`, a one-line `subTitle`, and the primary action in `actions` as a `Button variant="primary" size="compact"`. Leave `hasPadding` off on DataViews pages and set it on other pages. Each admin submenu entry is its own page, so the admin submenu does the navigation between pages.
 - Turn on `@wordpress/use-recommended-components` (in `templates/eslint.config.cjs`). It flags the `@wordpress/components` that have a `@wordpress/ui` replacement.
 - A multi-value field whose values come from a list (taxonomy terms, tags, status flags) uses a `SearchableChipSelectControl` dropdown from `@wordpress/ui` as its `Edit` control. The dropdown has an "Add" entry when the user may create values, and none for a fixed set. `FormTokenField`, the default control of `type: 'array'`, is for free text with no list. See "Custom field controls" in `references/ui.md`.
+- Save each list's view per user with `useView` from `@wordpress/views`, which stores it in the core user preferences. Keep `page` and `search` in `queryParams`, and keep a filter that a link sets out of the saved view. See "Saved view" in `references/ui.md`.
 - A list fed by REST or abilities follows "Server data" in `references/ui.md`. Every request has an error path and resets its busy state, as "Errors and busy state" there describes.
 - Create in a centered `Modal`. Edit in a side panel: a `Modal` docked to the right, with its header hidden and a `contentLabel`.
 - Pass an `EmptyState` to DataViews `empty`, with other text when a search or filter is active, and the Add button only when none is.
@@ -119,6 +120,7 @@ UI:
 - `npm run build` ends with `admin-pages (webpack …) compiled`, and `build/admin-pages/<slug>/` holds `route.js`, `content.js`, `content.css`, `content-rtl.css` and two `.asset.php` files. `content.css` of a page that imports the DataViews CSS is about 90 KB or more.
 - The page loads with no console errors, the tab title is the route title, and the menu shows each entry once.
 - One action shows one snackbar.
+- Hide a column of a list and reload: the column stays hidden. Paging and search still work.
 - `npx wp-scripts lint-js` and `npx wp-scripts lint-style "src/**/*.scss"` pass.
 - With translations: `wp i18n make-pot . languages/my-plugin.pot --exclude=src,tools`, then translate, `wp i18n make-json languages --no-purge` and `wp i18n make-mo languages`. The page strings show in the user's language.
 
@@ -126,4 +128,4 @@ UI:
 
 - `references/build.md`: how the add-on resolves imports, the files it writes, the webpack settings it needs and why, CSS, tokens and lint.
 - `references/runtime.md`: what the PHP class does on each request, hooks, data, preloading, menus, translations and errors.
-- `references/ui.md`: page layout, component choice, the list page (DataViews, custom field controls, server data, errors and busy state, actions, Add modal, Edit panel, empty state) and the settings page (DataForm with core-data).
+- `references/ui.md`: page layout, component choice, the list page (DataViews, saved view, custom field controls, server data, errors and busy state, actions, Add modal, Edit panel, empty state) and the settings page (DataForm with core-data).

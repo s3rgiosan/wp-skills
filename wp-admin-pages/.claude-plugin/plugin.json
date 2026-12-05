@@ -1,6 +1,6 @@
 {
   "name": "wp-admin-pages",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Build modern wp-admin screens the way WordPress 7 builds its own: @wordpress/boot script-module pages with DataViews, DataForm, @wordpress/admin-ui, @wordpress/ui and design tokens, in a plugin built with @wordpress/scripts. Ships a webpack add-on and the PHP that registers pages, so a plugin adds a page by adding a folder.",
   "author": {
     "name": "Sérgio Santos",

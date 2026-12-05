@@ -16,7 +16,7 @@ src/admin-pages/my-plugin-items/
 
 - **Webpack add-on** (`tools/admin-pages-webpack.js`): builds each page into script modules. Each import loads the way its package declares: a script module stays an ES import, a classic WordPress script reads its `window.wp` global, anything else is bundled. It writes `.asset.php` files with the classic script handles, the script module IDs and a version hashed from the JS and CSS, keeps each page's CSS in one file, keeps the DataViews CSS that tree shaking would drop, adds design-token fallbacks, and writes `pages.php` with translatable menu strings.
 - **PHP class** (`includes/class-admin-pages.php`): adds the menu entries without the automatic duplicate submenu entry, loads the classic scripts and styles the page needs, registers the route and content modules with their translations, preloads REST responses, passes PHP data to the page, boots it with `initSinglePage()`, and shows a clear message in the page when it cannot load.
-- **Starter pages**: a DataViews list page (search, filter, sort, bulk delete, an Add modal, an Edit side panel, an empty state, snackbars) and a DataForm settings page that saves an option through `/wp/v2/settings`.
+- **Starter pages**: a DataViews list page (search, filter, sort, a view saved per user, bulk delete, an Add modal, an Edit side panel, an empty state, snackbars) and a DataForm settings page that saves an option through `/wp/v2/settings`.
 
 ---
 
@@ -70,7 +70,7 @@ Open a Claude Code session in the plugin and ask naturally:
 
 - [Claude Code](https://claude.ai/code).
 - WordPress 7.0 or later in the target site.
-- A plugin built with `@wordpress/scripts`. Tested with wp-scripts 37.3, webpack 5.113, `@wordpress/dataviews` 22.2, `@wordpress/admin-ui` 3.3 and `@wordpress/ui` 0.28 on WordPress 7.1.5.
+- A plugin built with `@wordpress/scripts`. Tested with wp-scripts 37.3, webpack 5.113, `@wordpress/dataviews` 22.2, `@wordpress/admin-ui` 3.3, `@wordpress/ui` 0.28 and `@wordpress/views` 3.3 on WordPress 7.1.5.
 - Node.js 22.13 or later, for the design-token fallbacks from `@wordpress/theme-build-tools`.
 
 ---

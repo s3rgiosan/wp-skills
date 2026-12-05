@@ -1,6 +1,6 @@
 # UI: pages, components and patterns
 
-Versions: `@wordpress/admin-ui` 3.3, `@wordpress/ui` 0.28, `@wordpress/dataviews` 22.2, `@wordpress/components` as loaded by WordPress 7.1. The first three are bundled into each page, so their npm version is the one the page runs. `@wordpress/components` comes from `window.wp.components`, the version of the running WordPress.
+Versions: `@wordpress/admin-ui` 3.3, `@wordpress/ui` 0.28, `@wordpress/dataviews` 22.2, `@wordpress/views` 3.3, `@wordpress/components` as loaded by WordPress 7.1. The first four are bundled into each page, so their npm version is the one the page runs. `@wordpress/components` comes from `window.wp.components`, the version of the running WordPress.
 
 ## Page
 
@@ -32,9 +32,10 @@ Wrap each stage in `Page` from `@wordpress/admin-ui`:
 `@wordpress/use-recommended-components` (in `templates/eslint.config.cjs`) enforces the choice. The rule file is `node_modules/@wordpress/eslint-plugin/rules/use-recommended-components.js`; read it for the full lists of the installed version.
 
 - `@wordpress/ui` allowlist, for example: `Stack`, `Text`, `Card`, `Notice`, `Link`, `EmptyState`, `Badge`, `Field`, `Fieldset`, `InputControl`, `SelectControl`, `SwitchControl`, `CheckboxControl`, `TextareaControl`, `Tabs`, `Tooltip`, `Spinner`, `Calendar`, `VisuallyHidden`.
-- `@wordpress/ui` components marked "use with caution" (flagged unless `allowUseWithCaution` is on), for example `Button`, `Dialog`, `Drawer`, `Menu`, `Popover`, `AlertDialog`.
+- `@wordpress/ui` components marked "use with caution" (flagged unless `allowUseWithCaution` is on), for example `Button`, `Dialog`, `Drawer`, `Menu`, `Popover`, `AlertDialog`, `SearchableSelectControl`.
 - `@wordpress/components` denylist with the replacement, for example: `__experimentalVStack` and `__experimentalHStack` to `Stack`, `__experimentalText` and `__experimentalHeading` to `Text`, `Card*` to `Card.*`, `Notice` to `Notice`, `ExternalLink` to `Link` with `openInNewTab`, `SelectControl` to `SelectControl`, `TextControl` to `InputControl`, `ToggleControl` to `SwitchControl`, `Spinner`, `Tooltip`, `TabPanel` and `Tabs` to their `@wordpress/ui` versions.
-- Not flagged: `Button`, `Modal` and `DatePicker` from `@wordpress/components`.
+- Not flagged: `Button`, `Modal`, `DatePicker` and `ComboboxControl` from `@wordpress/components`.
+- One value from a long list that the user searches by typing, such as the target of a merge: `ComboboxControl` from `@wordpress/components`, with `onFilterValueChange` for a server search. `SearchableChipSelectControl` holds several values.
 
 `@wordpress/ui` notes:
 
@@ -68,6 +69,52 @@ Validation with `useFormValidity()`: a field with a non-empty `elements` list ge
 - Start every array field of a new item as `[]`.
 - Give an optional single-value field with `elements` `isValid: { elements: false }`.
 - Mark the fields that must have a value with `isValid: { required: true }`.
+
+### Saved view
+
+Save each list's view per user with `useView` from `@wordpress/views`. It keeps the view in the `@wordpress/preferences` store under the scope `core/views`. WordPress saves that store in the user meta `<blog prefix>persisted_preferences`: core adds an inline script to the `wp-preferences` script that connects the store to the server, on every page that loads the script. The add-on loads `@wordpress/preferences` as the `wp-preferences` script, so a boot page needs no PHP for this, and the saved view applies in every browser the user signs in on. The add-on fails the build when an imported package is missing, so install both: `npm install @wordpress/views @wordpress/preferences`.
+
+```js
+import { useView } from '@wordpress/views';
+
+const [ queryParams, setQueryParams ] = useState( { page: 1, search: '' } );
+const { view, updateView } = useView( {
+	kind: 'my-plugin',
+	name: 'items',
+	slug: 'all',
+	defaultView: DEFAULT_VIEW,
+	defaultLayouts: DEFAULT_LAYOUTS,
+	queryParams,
+	onChangeQueryParams: setQueryParams,
+} );
+
+// <DataViews view={ view } onChangeView={ updateView } defaultLayouts={ DEFAULT_LAYOUTS } … />
+```
+
+- `kind`, `name` and `slug` make the preference key `dataviews-<kind>-<name>-<slug>`. Give each list its own key, for example one per post type when one component serves several lists.
+- `useView` saves every view property that the user changed, such as columns, sort, layout, page size and filters. It never saves `page` and `search`: they come from `queryParams` on every render, whatever `defaultView` holds. Keep them in state or in the URL and pass `onChangeQueryParams`, so the pager and the search box work.
+- Keep `defaultView`, `defaultLayouts` and `activeViewOverrides` the same objects between renders: module constants, or `useMemo` when they depend on props. A new object on every render gives a new `view` on every render, and an effect that depends on `view` then requests the list again after each response.
+- A filter that a link sets, such as `?status=draft`, stays out of the saved view, because a saved filter replaces the link's filter on every later visit. Keep the filters in local state and save the rest:
+
+  ```js
+  // Reads the link's filter, for example ?status=draft.
+  const filtersFromUrl = () => {
+  	const status = getQueryArg( window.location.href, 'status' );
+  	return status ? [ { field: 'status', operator: 'isAny', value: [ status ] } ] : [];
+  };
+
+  const [ filters, setFilters ] = useState( filtersFromUrl );
+  const { view: savedView, updateView } = useView( { /* … as above */ } );
+  const view = useMemo( () => ( { ...savedView, filters } ), [ savedView, filters ] );
+  const onChangeView = ( next ) => {
+  	setFilters( next.filters ?? [] );
+  	updateView( { ...next, filters: DEFAULT_VIEW.filters } );
+  };
+  ```
+
+  `getQueryArg` comes from `@wordpress/url`. `isModified` from this hook then ignores the filters, because they are never saved.
+- A filter that the user must not remove goes in `activeViewOverrides: { filters: [ { field, operator, value, isLocked: true } ] }`. `useView` applies a locked filter on top of the view and never saves it. The local-filters snippet above replaces `view.filters`, so on a page that uses both, start the `filters` state with the locked filters as well.
+- `isModified` and `resetToDefault()` come from the same hook, for a "Reset view" action.
 
 ### Custom field controls
 
