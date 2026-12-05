@@ -69,7 +69,7 @@ For each import, the add-on reads the imported package's own `package.json`, fro
 
 `react`, `react-dom` (and `react-dom/client`), `react/jsx-runtime` (and `react/jsx-dev-runtime`) map to the core vendor handles `react`, `react-dom` and `react-jsx-runtime` and their globals `React`, `ReactDOM` and `ReactJSXRuntime`.
 
-`wpScriptModuleExports` is checked first: `@wordpress/a11y` declares both fields and loads as a module. With the package versions that the add-on was tested with, these declare `wpScript: true` and load as classic scripts: `@wordpress/components`, `core-data`, `data`, `editor`, `element`, `i18n`, `notices`, `theme`. These declare neither field (`@wordpress/ui` declares `wpScript: false`) and are bundled: `@wordpress/admin-ui`, `dataviews`, `icons`, `ui`.
+`wpScriptModuleExports` is checked first: `@wordpress/a11y` declares both fields and loads as a module. With the package versions that the add-on was tested with, these declare `wpScript: true` and load as classic scripts: `@wordpress/components`, `core-data`, `data`, `editor`, `element`, `i18n`, `notices`, `preferences`, `theme`. These declare neither field (`@wordpress/ui` declares `wpScript: false`) and are bundled: `@wordpress/admin-ui`, `dataviews`, `icons`, `ui`, `views`.
 
 A package that is not installed has no `package.json` to read, so the build fails with `"<request>" is imported from <folder>, but <package> is not installed`. Install every `@wordpress/*` package that the pages import directly, even when another package already pulls it in.
 
