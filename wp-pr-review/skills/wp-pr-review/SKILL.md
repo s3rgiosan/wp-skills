@@ -203,7 +203,7 @@ When it dropped or corrected a comment you believe is right, re-check that comme
 
 Show the verdict, the comment headings with severities, the previous findings by status (on a later round), the thread replies, the own threads that the post resolves (previous findings marked Fixed), the dropped count, QA results, and the doc path. Then ask:
 
-"Post this review on PR #<n>?" with the one event the verdict sets, plus **Don't post**: Changes requested (any Blocker, Major, or Minor) offers **Post as Request changes**; Passed with comments (only Nits) and Passed offer **Post as Approve**. On the user's own PR offer only **Post as Comment**. A post answer also approves resolving the listed threads. Tell the user they can edit the doc first.
+"Post this review on PR #<n>?" with the one event the verdict sets, plus **Don't post**: Changes requested (any Blocker, Major, or Minor) offers **Post as Request changes**; Passed with comments (only Nits) and Passed offer **Post as Approve**. On the user's own PR (its author equals the login or username from Step 2) offer only **Post as Comment**. The event is fixed by the verdict: the user approves it with the text, or declines with **Don't post**. A post answer also approves resolving the listed threads and, for Changes requested on GitLab, the fallback note `**Changes requested.** See the review comments above.` that `references/posting.md` posts when GitLab does not record the state. Tell the user they can edit the doc first.
 
 On a post answer, re-read the doc (it may have changed) and follow `references/posting.md`.
 
@@ -214,7 +214,7 @@ git -C <checkout> worktree remove --force "$WT/head"
 git -C <checkout> worktree remove --force "$WT/base"
 ```
 
-Reply with the verdict, Blocker and Major comments with `path:line`, previous findings by status (on a later round), acceptance criteria not met, QA steps that failed or could not run, and whether the review was posted. End the reply with these lines, each holding one complete path:
+Reply with the verdict, Blocker, Major, and Minor comments with `path:line`, previous findings by status (on a later round), acceptance criteria not met, QA steps that failed or could not run, and whether the review was posted. End the reply with these lines, each holding one complete path:
 
 ```text
 Review doc: <absolute doc path>
