@@ -58,8 +58,8 @@ Verdict, from the comments that survive verification:
 
 | Verdict | When |
 |---|---|
-| **Changes requested** | Any Blocker or Major stands |
-| **Passed with comments** | Only Minor or Nit comments stand |
+| **Changes requested** | Any Blocker, Major, or Minor stands |
+| **Passed with comments** | Only Nit comments stand |
 | **Passed** | No comments stand, and every acceptance criterion is met or cannot be judged from code |
 
 Open questions and pending decisions do not change the verdict: they are listed on their own, after what blocks.

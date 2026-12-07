@@ -1,6 +1,6 @@
 # Posting
 
-The verdict maps to a review event only here: Changes requested posts as `REQUEST_CHANGES` (or `COMMENT`), Passed with comments as `COMMENT` (or `APPROVE`), Passed as `APPROVE` (or `COMMENT`), as the user chose in Step 9.
+The verdict sets the review event on both hosts. Changes requested (any Blocker, Major, or Minor) posts as Request changes. Passed with comments (only Nits) and Passed post as Approve, with the Nit comments attached. On the user's own PR, every verdict posts as Comment, because the hosts reject Approve and Request changes from the author.
 
 Post only after the user approves the exact text, the target PR, and the event in this run. Any change to the text, target, or event after approval needs a new approval. Post from the doc as it is on disk now: its **Summary comment**, **Inline comments**, and **Thread replies** sections, never the Reviewer notes. Post the replies after the review, one call each. Then resolve each own thread whose previous finding is **Fixed** in the doc and that is still unresolved (`isResolved` on GitHub, `resolved` on GitLab, from Step 2). The Step 9 approval names these threads. Leave Still open and Outdated threads, new comments, and threads started by others unresolved.
 
@@ -43,15 +43,23 @@ gh api graphql -f query='mutation($id:ID!){resolveReviewThread(input:{threadId:$
 
 ## GitLab
 
-GitLab has no single review call. Post the summary as a note, each inline comment as a discussion, then approve when chosen. Request changes posts as a note that states it.
+Post the review as one GitLab review: create each inline comment as a draft note, then publish all drafts with the summary. For Changes requested, publish with `reviewer_state: "requested_changes"`. For Passed with comments and Passed, publish without `reviewer_state`, then approve.
 
 ```bash
-glab api projects/<url-encoded path>/merge_requests/<n>/notes --method POST --input "$WT/note.json"
-glab api projects/<url-encoded path>/merge_requests/<n>/discussions --method POST --input "$WT/discussion-<i>.json"
+glab api projects/<url-encoded path>/merge_requests/<n>/draft_notes --method POST --input "$WT/draft-<i>.json"
+glab api projects/<url-encoded path>/merge_requests/<n>/draft_notes/bulk_publish --method POST --input "$WT/publish.json"
 glab api projects/<url-encoded path>/merge_requests/<n>/approve --method POST
 ```
 
-Each discussion carries `body` and `position`: `position_type: "text"`, `base_sha`, `start_sha`, and `head_sha` from `diff_refs`, `new_path` and `new_line` (or `old_path` and `old_line` for a removed line).
+Each draft carries `note` and `position`: `position_type: "text"`, `base_sha`, `start_sha`, and `head_sha` from `diff_refs`, `new_path` and `new_line` (or `old_path` and `old_line` for a removed line). A comment whose line is not in the diff moves into the summary under its heading. `publish.json` carries `note` (the summary comment) and, for Changes requested, `reviewer_state: "requested_changes"`.
+
+After a Changes requested post, read your reviewer state back:
+
+```bash
+glab api projects/<url-encoded path>/merge_requests/<n>/reviewers
+```
+
+GitLab sets `reviewed` in place of `requested_changes` when the user cannot request changes, and an older GitLab ignores `reviewer_state`. When your entry is missing or its `state` is not `requested_changes`, tell the user at once, and post a note that opens with `**Changes requested**` so the outcome is still on the MR.
 
 Thread reply:
 
