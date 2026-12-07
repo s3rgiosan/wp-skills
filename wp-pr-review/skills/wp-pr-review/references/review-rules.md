@@ -54,17 +54,17 @@ Every acceptance criterion marked "not met" needs a Blocker comment, and every "
 
 Open questions carry no severity and no weight in the verdict.
 
-Verdict, from the comments that survive verification:
+Verdict, from the comments that survive verification and, on a later round, the previous findings marked Still open, each at its original severity:
 
 | Verdict | When |
 |---|---|
-| **Changes requested** | Any Blocker or Major stands |
-| **Passed with comments** | Only Minor or Nit comments stand |
+| **Changes requested** | Any Blocker, Major, or Minor stands |
+| **Passed with comments** | Only Nit comments stand |
 | **Passed** | No comments stand, and every acceptance criterion is met or cannot be judged from code |
 
 Open questions and pending decisions do not change the verdict: they are listed on their own, after what blocks.
 
-The verdict is the review's outcome. The GitHub or GitLab review event is chosen only when posting (`posting.md`).
+The verdict is the review's outcome, and it sets the GitHub or GitLab review event (`posting.md`).
 
 ## Comment style
 
