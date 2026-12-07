@@ -4,7 +4,7 @@ Reads the guide page written to the HTML output contract (see references/outputs
 optional sections.json, and writes a plugin folder:
 
   <slug>/<slug>.php                main file (header, loader)
-  <slug>/includes/class-guide.php  menu page, dashboard widget, Help tabs, editor menu item, screenshot endpoint
+  <slug>/includes/class-guide.php  menu page, dashboard widget, admin bar link, Help tabs, editor menu item, screenshot endpoint
   <slug>/includes/data.php         section index, screenshot list, screen-to-section links
   <slug>/views/guide.php           the guide as admin markup (a guide without chapters)
   <slug>/views/chapters/<id>.php   one admin page per chapter (a guide with section.chapter markers)
@@ -621,7 +621,7 @@ require_once __DIR__ . '/includes/class-guide.php';
 
 CLASS_FILE = r"""<?php
 /**
- * Guide: admin page, dashboard widget, links from the editing screens and the screenshot endpoint.
+ * Guide: admin page, dashboard widget, admin bar link, links from the editing screens and the screenshot endpoint.
  *
  * {mark}. Regenerate the plugin to change this file.
  *
@@ -632,6 +632,7 @@ namespace {namespace};
 
 defined( 'ABSPATH' ) || exit;
 
+use WP_Admin_Bar;
 use WP_Screen;
 
 /**
@@ -711,6 +712,7 @@ class Guide {{
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_page_assets' ) );
 		add_action( 'admin_post_' . self::SHOT_ACTION, array( $this, 'serve_shot' ) );
 		add_action( 'wp_dashboard_setup', array( $this, 'add_dashboard_widget' ) );
+		add_action( 'admin_bar_menu', array( $this, 'add_admin_bar_node' ), 31 );
 		add_action( 'current_screen', array( $this, 'add_help_tab' ) );
 		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_editor_link' ) );
 	}}
@@ -921,6 +923,29 @@ class Guide {{
 
 		echo $png; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Binary image data.
 		exit;
+	}}
+
+	/**
+	 * Add a link to the guide under the site name in the admin bar on the front end, next to
+	 * the link to the dashboard. Core builds that menu at priority 30.
+	 *
+	 * @param WP_Admin_Bar $wp_admin_bar The admin bar.
+	 * @return void
+	 */
+	public function add_admin_bar_node( WP_Admin_Bar $wp_admin_bar ): void {{
+
+		if ( is_admin() || ! current_user_can( self::capability() ) ) {{
+			return;
+		}}
+
+		$wp_admin_bar->add_node(
+			array(
+				'parent' => 'site-name',
+				'id'     => self::SLUG . '-admin-bar',
+				'title'  => esc_html__( 'User Guide', '{slug}' ),
+				'href'   => self::page_url(),
+			)
+		);
 	}}
 
 	/**
