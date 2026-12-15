@@ -25,6 +25,7 @@ Every claim in a finding is checked before it stays. These checks catch the most
 | **Duplicate** | Two findings share one root cause. | Merge into one comment at the root cause |
 | **Already raised** | An unresolved review thread by someone else makes the same point. | Omit; list under reviewer notes |
 | **Previous round** | An own thread or an earlier review doc of this PR makes the same point. | Track it under Previous findings; a Still open one with an own thread becomes a thread reply, never a new inline comment |
+| **Dismissed** | A Dismissed findings row in the earlier review doc makes the same point about the same code. | Dropped as "dismissed on <date>", unless the change made it materially worse; then the comment says what changed since the dismissal |
 | **History of the changed lines** | `git log -L <start>,<end>:<path>` or `git blame -L` on the base range; read the commit messages and linked PRs or tickets. | A comment that calls old code a mistake, or treats a removed guard as dead code, is dropped or rewritten when its introducing commit explains it; a PR that reverts a deliberate fix is a finding that cites that commit |
 | **Mechanics** | Check how git merges (identical hunks merge cleanly), how CI triggers (a workflow runs only on its listed events and branches), and how a tool parses its config. | Drop or narrow the claim |
 

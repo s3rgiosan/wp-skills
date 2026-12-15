@@ -89,6 +89,13 @@ Source is the QA section, the acceptance criterion number, or the user. Where is
 
 <One line per dropped candidate with the reason. "None" when empty.>
 
+### Dismissed findings
+
+| Finding | Code | Reason | Dismissed |
+|---|---|---|---|
+
+<One row per finding the user decided not to raise: the severity and one-line defect from its heading; the repo-relative path, line, and short head sha it pointed at; the user's reason; the date. Rows carry over from round to round and are never removed. Omit the section when it has no rows.>
+
 ### Architecture notes
 
 <Entry points, callers, and data lifecycle that matter for this change; related history that explains a change, with its source. Name component maps by slug and file, never by absolute path, and the wp-mnemon mode used (reused, subagent, or fallback).>
@@ -107,9 +114,9 @@ Source is the QA section, the acceptance criterion number, or the user. Where is
 
 ### History
 
-- <YYYY-MM-DD>: <reviewed head sha, verdict, posted or not; on a later round also fixed, still open, and outdated counts>
+- <YYYY-MM-DD>: <reviewed head sha, verdict, posted or not, dismissed count when any; on a later round also fixed, still open, and outdated counts>
 `````
 
-History keeps one line per round and the last line's sha is the next round's starting point, so always record the full head sha. QA screenshots go in `<doc folder>/<pr|mr>-<n>-qa/<short head sha>/`, one folder per round.
+History keeps one line per round and the last line's sha is the next round's starting point, so always record the full head sha. Dismissed findings is the record that keeps a finding the user turned down from coming back on the next round; Dropped during validation lists only this round's candidates. QA screenshots go in `<doc folder>/<pr|mr>-<n>-qa/<short head sha>/`, one folder per round.
 
 For Passed, the Inline comments section reads "None". Thread replies reads "None" on a first round or when no own thread needs one. Order inline comments by severity, then by path. Use repo-relative paths only.

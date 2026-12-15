@@ -64,7 +64,7 @@ The caller may also set:
 | `extra_criteria` | Items reviewed and reported as listed-not-judged (for example a definition of done) |
 | `qa_steps` | The QA steps for Step 7, chosen by the caller from its own sources in its own order |
 
-With a task context block, skip the ticket fetch in Step 2 and the tracker search in Step 5 and use the block. Everything else runs as written. When the run ends, return to the caller: the verdict, comment counts by severity, previous findings by status (on a later round), the reviewed head sha, acceptance criteria met of total, QA steps passed of run, the doc path, the QA screenshot folder (when QA ran), and whether the review was posted.
+With a task context block, skip the ticket fetch in Step 2 and the tracker search in Step 5 and use the block. Everything else runs as written. When the run ends, return to the caller: the verdict, comment counts by severity, previous findings by status (on a later round), findings the user dismissed in this run, the reviewed head sha, acceptance criteria met of total, QA steps passed of run, the doc path, the QA screenshot folder (when QA ran), and whether the review was posted.
 
 ## Step 1: Inputs
 
@@ -165,10 +165,11 @@ From the maps and the code, write down for Step 5:
 
 Read `references/review-rules.md`. Then:
 
-0. **Previous round.** Find the latest earlier review doc for this PR at the Step 6 location (the doc itself, or its dated copies). When there is none and the PR has no own threads, skip this step. Otherwise take the last History line's head sha as `<last>` and the doc's Inline comments plus the own threads as the **previous findings**.
+0. **Previous round.** Find the latest earlier review doc for this PR at the Step 6 location (the doc itself, or its dated copies). When there is none and the PR has no own threads, skip this step. Otherwise take the last History line's head sha as `<last>` and the doc's Inline comments plus the own threads as the **previous findings**. Also read the doc's Dismissed findings: they are not previous findings and get no status.
    - **Incremental pass.** When `git -C "$WT/head" cat-file -e <last>^{commit}` and `git -C "$WT/head" merge-base --is-ancestor <last> HEAD` both pass, read `git -C "$WT/head" log --oneline <last>..HEAD` and `git -C "$WT/head" diff <last>..HEAD` before the full pass, so the new changes get first attention. Otherwise (force-push or rebase), note "history rewritten since `<last>`" and run the full pass only.
    - **Status.** For each previous finding, re-read its code at the head and mark it **Fixed** (the defect is gone; cite the commit from `git log <last>..HEAD -- <path>`), **Still open** (the defect is still there, whether or not its thread is resolved), or **Outdated** (the code it pointed at was removed or rewritten so the comment no longer applies). Each status goes through Claim Validation like a new finding.
    - A Still open finding that has an own thread is never a new inline comment: it gets a thread reply (`review-doc.md`). One with no thread (the earlier round was not posted) stays in Inline comments.
+   - **Dismissed.** A candidate that makes the same point about the same code as a Dismissed findings row is dropped with "dismissed on <date>" under Dropped during validation. Raise it again only when the change made it materially worse (a new way to reach it, wider impact, or higher severity); the comment then says what changed since the dismissal, and the Evidence line cites the row.
 1. **History.** For each component or path the PR removes, replaces, renames, or re-versions, run `git -C "$WT/head" log --all --oneline -- <path>`, and search the ticket's tracker for decisions about it (search by component name and slug, including closed items). Note decisions with their source. For every hunk the PR edits or removes, run `git -C "$WT/base" log -L <start>,<end>:<path> --format='%h %ad %s' --date=short -n 5` on the base line range (or `git -C "$WT/base" blame -L <start>,<end> <path>` for a quick view) and read the commits that introduced the old code. Use them to learn why the old code was written that way before a comment calls the change or the old code wrong. Note commits that state intent (for example a fix the PR undoes).
 2. **Read.** Read every changed file in full at the head and compare with the base. Read the callers from Step 4.
 3. **Check.** Apply the checklist in `review-rules.md`, plus each `extra_criteria` item as listed, not judged. Run installed linters and tests on changed files; record the command and result.
@@ -178,7 +179,7 @@ Read `references/review-rules.md`. Then:
 
 Write the doc in the `references/review-doc.md` format at the caller's `doc_path`, else `<out>/<host>-<repo>-pr-<n>-review.md` for GitHub and `<out>/<host>-<repo>-mr-<n>-review.md` for GitLab, where `<host>` is `github` or `gitlab`. `<out>` is the output folder: the folder the user named, else the `WP_PR_REVIEW_DIR` environment variable, else ask the user once in this run, suggesting a folder outside the repository. A relative `<out>` resolves against the main checkout root, `dirname "$(git -C <checkout> rev-parse --path-format=absolute --git-common-dir)"`, so the doc outlives a linked worktree. Before writing inside the repository, run `git -C <main checkout root> check-ignore -q <out>/x`; when the folder is not ignored, ask for another folder or for permission to leave an untracked file there.
 
-When the doc already exists, ask with AskUserQuestion: **Update the existing review doc** (re-review, rewrite Summary comment, Inline comments, Thread replies, and Previous findings from Step 5, keep History and add a line) or **Write a new doc** (append `-<YYYY-MM-DD>` before `.md`; Step 5 still reads the earlier doc as the previous round). Either way, read the earlier doc before writing so its previous findings are not lost.
+When the doc already exists, ask with AskUserQuestion: **Update the existing review doc** (re-review, rewrite Summary comment, Inline comments, Thread replies, and Previous findings from Step 5, keep History and Dismissed findings and add a History line) or **Write a new doc** (append `-<YYYY-MM-DD>` before `.md`, copy Dismissed findings over; Step 5 still reads the earlier doc as the previous round). Either way, read the earlier doc before writing so its previous findings and dismissed findings are not lost.
 
 ## Step 7: Local QA
 
@@ -203,9 +204,13 @@ When it dropped or corrected a comment you believe is right, re-check that comme
 
 Show the verdict, the comment headings with severities, the previous findings by status (on a later round), the thread replies, the own threads that the post resolves (previous findings marked Fixed), the dropped count, QA results, and the doc path. Then ask:
 
-"Post this review on PR #<n>?" with the one event the verdict sets, plus **Don't post**: Changes requested (any Blocker, Major, or Minor) offers **Post as Request changes**; Passed with comments (only Nits) and Passed offer **Post as Approve**. On the user's own PR (its author equals the login or username from Step 2) offer only **Post as Comment**. The event is fixed by the verdict: the user approves it with the text, or declines with **Don't post**. A post answer also approves resolving the listed threads and, for Changes requested on GitLab, the fallback note `**Changes requested.** See the review comments above.` that `references/posting.md` posts when GitLab does not record the state. Tell the user they can edit the doc first.
+"Post this review on PR #<n>?" with the one event the verdict sets, plus **Don't post**: Changes requested (any Blocker, Major, or Minor) offers **Post as Request changes**; Passed with comments (only Nits) and Passed offer **Post as Approve**. On the user's own PR (its author equals the login or username from Step 2) offer only **Post as Comment**. The event is fixed by the verdict: the user approves it with the text, or declines with **Don't post**. A post answer also approves resolving the listed threads and, for Changes requested on GitLab, the fallback note `**Changes requested.** See the review comments above.` that `references/posting.md` posts when GitLab does not record the state. Tell the user they can edit the doc first, and that they can dismiss findings by naming them in the answer.
 
-On a post answer, re-read the doc (it may have changed) and follow `references/posting.md`.
+**Dismiss.** When the user names findings to dismiss, move each one from Inline comments to Dismissed findings (`review-doc.md`) with the user's reason; ask for the reason once for all of them when the answer has none. Remove each one's Evidence line. Recompute the verdict and the event from the remaining comments, update the Summary comment and the Verdict line, show the result again, and ask again.
+
+**Re-read.** On any answer, re-read the doc (it may have changed). When an Inline comment shown above is gone from the doc and is not under Dismissed findings, the user removed it: ask with AskUserQuestion whether to record each one as dismissed (**Record as dismissed**, with an optional reason, or **This round only**, so the next round may raise it again). Recorded ones go to Dismissed findings with the reason, or "removed from the doc by the user". When the removal changes the verdict, recompute it and ask the post question again.
+
+On a post answer, follow `references/posting.md`.
 
 ## Step 10: Clean up
 
@@ -214,7 +219,7 @@ git -C <checkout> worktree remove --force "$WT/head"
 git -C <checkout> worktree remove --force "$WT/base"
 ```
 
-Reply with the verdict, Blocker, Major, and Minor comments with `path:line`, previous findings by status (on a later round), acceptance criteria not met, QA steps that failed or could not run, and whether the review was posted. End the reply with these lines, each holding one complete path:
+Reply with the verdict, Blocker, Major, and Minor comments with `path:line`, previous findings by status (on a later round), findings dismissed in this run, acceptance criteria not met, QA steps that failed or could not run, and whether the review was posted. End the reply with these lines, each holding one complete path:
 
 ```text
 Review doc: <absolute doc path>
