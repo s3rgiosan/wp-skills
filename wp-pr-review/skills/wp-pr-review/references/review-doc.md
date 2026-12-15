@@ -53,7 +53,7 @@ Head: `<short sha>` | Base: `<branch>` | Reviewed: <YYYY-MM-DD>
 | Previous comment | Status | Evidence |
 |---|---|---|
 
-<On a later round only: one row per previous finding (earlier doc comments and own threads) with Fixed, Still open, or Outdated, and the commit or code that shows it. Then "Reviewed since `<last sha>`: incremental" or "history rewritten since `<last sha>`: full pass". Omit on a first round.>
+<On a later round only: one row per previous finding (earlier doc comments and own threads, except those that match a Dismissed findings row) with Fixed, Still open, or Outdated, or Dismissed for a finding the user dismissed in this round's Step 9, and the commit or code that shows it. Then "Reviewed since `<last sha>`: incremental" or "history rewritten since `<last sha>`: full pass". Omit on a first round.>
 
 ### Acceptance criteria
 
@@ -89,6 +89,13 @@ Source is the QA section, the acceptance criterion number, or the user. Where is
 
 <One line per dropped candidate with the reason. "None" when empty.>
 
+### Dismissed findings
+
+| Finding | Code | Reason | Dismissed |
+|---|---|---|---|
+
+<One row per finding the user decided not to raise: the severity and one-line defect; the code as repo-relative path, symbol (function, method, hook, or selector), the commented line verbatim, and the full head sha at the dismissal; the user's reason; the date. Rows carry over from round to round. Remove a row only when the user asks to restore it. Omit the section when it has no rows.>
+
 ### Architecture notes
 
 <Entry points, callers, and data lifecycle that matter for this change; related history that explains a change, with its source. Name component maps by slug and file, never by absolute path, and the wp-mnemon mode used (reused, subagent, or fallback).>
@@ -107,9 +114,9 @@ Source is the QA section, the acceptance criterion number, or the user. Where is
 
 ### History
 
-- <YYYY-MM-DD>: <reviewed head sha, verdict, posted or not; on a later round also fixed, still open, and outdated counts>
+- <YYYY-MM-DD>: <reviewed head sha, verdict, posted or not, "dismissed this round: <n>" when any; on a later round also fixed, still open, and outdated counts>
 `````
 
-History keeps one line per round and the last line's sha is the next round's starting point, so always record the full head sha. QA screenshots go in `<doc folder>/<pr|mr>-<n>-qa/<short head sha>/`, one folder per round.
+History keeps one line per round and the last line's sha is the next round's starting point, so always record the full head sha. Dismissed findings is the record that keeps a finding the user turned down from coming back on later rounds. Dropped during validation records this round's candidates. QA screenshots go in `<doc folder>/<pr|mr>-<n>-qa/<short head sha>/`, one folder per round.
 
 For Passed, the Inline comments section reads "None". Thread replies reads "None" on a first round or when no own thread needs one. Order inline comments by severity, then by path. Use repo-relative paths only.
