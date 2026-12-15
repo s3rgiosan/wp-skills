@@ -24,8 +24,8 @@ Every claim in a finding is checked before it stays. These checks catch the most
 | **Runtime state** | Whether a plugin is active, an option's value, or production content cannot be read from the repository. | Open question naming the command that settles it, for example `wp plugin list --status=active` on the target environment |
 | **Duplicate** | Two findings share one root cause. | Merge into one comment at the root cause |
 | **Already raised** | An unresolved review thread by someone else makes the same point. | Omit; list under reviewer notes |
-| **Previous round** | An own thread or an earlier review doc of this PR makes the same point. | Track it under Previous findings; a Still open one with an own thread becomes a thread reply, never a new inline comment |
-| **Dismissed** | A Dismissed findings row in the earlier review doc makes the same point about the same code. | Dropped as "dismissed on <date>", unless the change made it materially worse; then the comment says what changed since the dismissal |
+| **Previous round** | An own thread or an earlier review doc of this PR makes the same point. | Track it under Previous findings, except one that matches a Dismissed findings row; a Still open one with an own thread becomes a thread reply, never a new inline comment |
+| **Dismissed** | A Dismissed findings row of an earlier review doc of this PR names the same defect in the same code: the same path and symbol, found at the head by symbol or by `git log -L` from the row's sha (line numbers may move). | Dropped as "dismissed on <date>". Dismissed wins over Previous round: no status, no thread reply, no weight in the verdict. Raise it again only when it is materially worse: commits since the row's sha add a new way to reach the defect, widen its impact, or make it meet a higher row of the Severity table. The comment then says what changed since the dismissal |
 | **History of the changed lines** | `git log -L <start>,<end>:<path>` or `git blame -L` on the base range; read the commit messages and linked PRs or tickets. | A comment that calls old code a mistake, or treats a removed guard as dead code, is dropped or rewritten when its introducing commit explains it; a PR that reverts a deliberate fix is a finding that cites that commit |
 | **Mechanics** | Check how git merges (identical hunks merge cleanly), how CI triggers (a workflow runs only on its listed events and branches), and how a tool parses its config. | Drop or narrow the claim |
 
@@ -51,17 +51,17 @@ Generated or vendored files (`vendor/`, `build/`, `dist/`, lock files, minified 
 | Minor | Edge case, maintainability, or convention issue worth fixing before merge |
 | Nit | Optional polish; at most five, only when they change readability |
 
-Every acceptance criterion marked "not met" needs a Blocker comment, and every "partly met" needs a Major comment, anchored on the most relevant line (or in the summary comment when no line fits).
+Every acceptance criterion marked "not met" needs a Blocker comment, and every "partly met" needs a Major comment, anchored on the most relevant line (or in the summary comment when no line fits). A criterion whose finding the user dismissed keeps its status, with the dismissal in its Evidence cell, and needs no comment.
 
 Open questions carry no severity and no weight in the verdict.
 
-Verdict, from the comments that survive verification and, on a later round, the previous findings marked Still open, each at its original severity:
+Verdict, from the comments that survive verification and, on a later round, the previous findings marked Still open (never Dismissed), each at its original severity:
 
 | Verdict | When |
 |---|---|
 | **Changes requested** | Any Blocker, Major, or Minor stands |
 | **Passed with comments** | Only Nit comments stand |
-| **Passed** | No comments stand, and every acceptance criterion is met or cannot be judged from code |
+| **Passed** | No comments stand, and every acceptance criterion is met, cannot be judged from code, or has a finding the user dismissed |
 
 Open questions and pending decisions do not change the verdict: they are listed on their own, after what blocks.
 
