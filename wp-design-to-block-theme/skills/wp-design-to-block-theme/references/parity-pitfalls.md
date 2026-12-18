@@ -14,7 +14,7 @@ node scripts/compare.mjs capture/design capture/local
 
 `compare.mjs` exits `0` only when every check passes. A route that `capture.mjs` failed to load shows as NOT RUN with the load error. For each route and breakpoint, it checks:
 
-- **Structure:** the h1–h3 outline (text and order) and the section count. Headings hidden by opacity, visibility or a position outside the viewport width (a closed mini-cart drawer, for example) are left out.
+- **Structure:** the h1–h3 outline (text and order) and the section count. Headings with visibility hidden are left out. Headings inside a fixed element (a closed mini-cart drawer, for example) are also left out when hidden by opacity or a position outside the viewport width.
 - **Sections**, paired by heading:
   - vertical padding and height
   - content-column left offset **and** width (do inner boxes line up with the centered column?)

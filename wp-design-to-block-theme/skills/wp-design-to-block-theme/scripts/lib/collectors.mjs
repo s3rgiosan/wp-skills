@@ -81,10 +81,23 @@ export function collectSections({ header = '', main = 'main' } = {}) {
   const text = (el) => (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80);
   // A heading inside hidden content (a collapsed panel, a paginated-away row) is not part of the page as shown.
   const rendered = (el) => el.getClientRects().length > 0;
-  // A heading in a closed drawer or an off-canvas panel keeps its box. It is hidden by opacity, visibility
-  // or a position outside the viewport width.
+  // A heading with visibility hidden is never shown. A heading inside a fixed element (a closed drawer, an
+  // off-canvas menu, a mini-cart overlay) is also hidden by zero opacity or a box outside the viewport width.
   const shown = (el) => {
-    if (!rendered(el) || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) {
+    if (!rendered(el) || !el.checkVisibility({ visibilityProperty: true })) {
+      return false;
+    }
+    let fixed = false;
+    for (let node = el; node && node !== document.documentElement; node = node.parentElement) {
+      if (getComputedStyle(node).position === 'fixed') {
+        fixed = true;
+        break;
+      }
+    }
+    if (!fixed) {
+      return true;
+    }
+    if (!el.checkVisibility({ opacityProperty: true })) {
       return false;
     }
     const r = el.getBoundingClientRect();
