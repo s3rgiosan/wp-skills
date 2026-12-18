@@ -378,8 +378,14 @@ async function captureRoute(browser, url, width, dir, args) {
     writeFileSync(`${dir}/network-${width}.json`, JSON.stringify(network, null, 2));
 
     if (args.behaviors) {
-      const behaviors = await captureBehaviors(context, url, args);
-      writeFileSync(`${dir}/behaviors-${width}.json`, JSON.stringify(behaviors, null, 2));
+      // The page loaded and the other files are written, so a behavior failure does not fail the breakpoint.
+      try {
+        const behaviors = await captureBehaviors(context, url, args);
+        writeFileSync(`${dir}/behaviors-${width}.json`, JSON.stringify(behaviors, null, 2));
+      } catch (err) {
+        const message = String((err && err.message) || err).split('\n')[0];
+        console.error(`  ! ${url} @ ${width}px: behaviors not captured: ${message}`);
+      }
     }
 
     return { failed: network.failed.length, consoleErrors: network.consoleErrors.length };
