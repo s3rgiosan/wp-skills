@@ -39,12 +39,13 @@ Start with what the design has; add the rest as needed:
 - `index.html` (fallback, required)
 - `front-page.html` (the design's home page)
 - `page.html`, `single.html`, `archive.html`, `search.html`, `404.html`
+- `<name>.html`, a selectable template, only for design pages without the site header or footer (see below)
 
 Each template = header part + one or more patterns + footer part, except where the design page leaves a part out (Pages without the site header or footer, below).
 
 **Header variants.** A home page often has a transparent `fixed` header over the hero, and a solid header elsewhere. Compare `header.atTop` in the `sections-*.json` of each route. Build one header part plus a modifier class (for example `is-overlay`) set by the front-page template. Use a second part (`parts/header-overlay.html`) only when the markup differs. If the header also changes on scroll, see the scroll recipe in `interactivity-recipes.md`. A sticky or fixed header sits below the admin bar for logged-in visitors (`html-to-core-blocks.md`, Sticky and fixed elements).
 
-**Pages without the site header or footer.** Some design pages leave out the site header, the footer, or both, such as a landing page with only a logo and a form. One such page gets `page-<slug>.html`. When several pages share that chrome, or editors will add more of them, build one selectable template: `templates/<name>.html` with only the parts the design shows, registered in `theme.json` so editors pick it in the page's Template panel. Keep the content group's `"tagName":"main"`, so the page keeps its landmark and the sticky-footer rule below still applies:
+**Pages without the site header or footer.** Some design pages leave out the site header, the footer, or both, such as a landing page with only a logo and a form. The segmented page has no site header or footer section, and `header.atTop` in its `sections-*.json` is `null` when the page has no header. One such page gets `page-<slug>.html`. Two or more design pages with the same chrome, or a page type the user says editors will create again, get one selectable template: `templates/<name>.html` with only the parts the design shows, registered in `theme.json` `customTemplates` with `name` equal to the file name without `.html`. Editors pick it per page. Ask the user when the choice is unclear. Keep the content group's `"tagName":"main"`, so the page keeps its landmark and the sticky-footer rule below still applies:
 
 ```html
 <!-- wp:group {"tagName":"main"} -->
@@ -60,7 +61,7 @@ Each template = header part + one or more patterns + footer part, except where t
 ]
 ```
 
-`page.html` stays the default page template. The site header and footer stay in their parts and never move into page content, so a change to a part reaches every page that shows it.
+`page.html` stays the default page template. The site header and footer stay in their parts, so a change to a part reaches every page that shows it. A page set as the static front page renders through `front-page.html`, which takes precedence over `page-<slug>.html`: build that page's chrome in `front-page.html`.
 
 **Sticky footer.** Design page roots are often a full-height flex column (`min-height: 100vh; display: flex; flex-direction: column`), which keeps the footer at the bottom of short pages. Once header and footer are template parts, that wrapper is gone. Recreate it once, in the base layout file (`src/frontend/base/layout.css`; `html-to-core-blocks.md`, Theme stylesheets):
 
@@ -118,7 +119,7 @@ Designs use remote stock photos (Unsplash, Pexels), placeholder images, and labe
 
 Templates and patterns do not create content. Set up the site so the routes resolve:
 
-- **Pages.** Create one Page per static route, with `post_content` that references the section patterns (see "Pages reference patterns" below). Set `show_on_front=page` and `page_on_front` to the home page, and `page_for_posts` to the blog page if there is one.
+- **Pages.** Create one Page per static route, with `post_content` that references the section patterns (see "Pages reference patterns" below). A Page that uses a selectable template gets `page_template` set to the template `name` when it is created; `wp_insert_post()` stores it in `_wp_page_template`. Set `show_on_front=page` and `page_on_front` to the home page, and `page_for_posts` to the blog page if there is one.
 - **Permalinks.** Set a pretty permalink structure (`wp rewrite structure '/%postname%/'`). With plain permalinks, every path renders the front page with status 200, and a route check passes by mistake.
 - **Navigation.** Create a navigation menu from the design's links so editors can change it. The header part holds `<!-- wp:navigation /-->` with no `ref` and no links; it renders that menu (see "Block markup rules", No database IDs).
 - **Blog.** A design grid of article cards becomes `core/query` + `core/post-template`. Rebuild the card with `core/post-featured-image`, `core/post-title` (`"isLink":true`), `core/post-excerpt`, `core/post-date`, and `core/post-terms`, styled to match. Use the design's articles as sample posts only if the client agrees; otherwise ask for the posts to start with, and list what is missing in the handover notes.
