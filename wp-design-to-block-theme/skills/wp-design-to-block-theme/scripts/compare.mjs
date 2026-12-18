@@ -430,6 +430,7 @@ async function main() {
   const page = browser ? await browser.newPage() : null;
   const localRoutes = new Set(localManifest.routes.map((r) => r.dir));
   const skippedRoutes = new Map((localManifest.skipped || []).map((r) => [r.dir, r.reason]));
+  const failedCaptures = (manifest, dir) => manifest.routes.find((r) => r.dir === dir)?.failed || {};
   const results = [];
 
   try {
@@ -443,6 +444,14 @@ async function main() {
             status: 'NOT RUN',
             problems: [`"${localRoute}" was skipped at capture (${skippedRoutes.get(localRoute)}); remove it from the routes`],
           };
+          continue;
+        }
+        const captureErrors = [
+          failedCaptures(designManifest, route.dir)[width] && `${ref} capture failed: ${failedCaptures(designManifest, route.dir)[width]}`,
+          failedCaptures(localManifest, localRoute)[width] && `local capture failed: ${failedCaptures(localManifest, localRoute)[width]}`,
+        ].filter(Boolean);
+        if (captureErrors.length) {
+          entry.checks.route = { status: 'NOT RUN', problems: captureErrors };
           continue;
         }
         if (!localRoutes.has(localRoute)) {
