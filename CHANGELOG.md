@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.33.0] - 2026-12-18
+
 ### Added
 
 - **wp-design-to-block-theme 1.7.0:** Template guidance for design pages that leave out the site header or footer: one such page gets `page-<slug>.html`, and pages that share that chrome get one selectable template registered in `theme.json` `customTemplates`. Props [@7strel](https://github.com/7strel) for the idea in [#42](https://github.com/s3rgiosan/wp-skills/pull/42). ([#61](https://github.com/s3rgiosan/wp-skills/pull/61))
@@ -386,7 +388,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **wp-mnemon 1.0.0:** Skill that documents the architecture of a WordPress plugin.
 - **Repository:** The repository is a Claude Code plugin marketplace named `s3rgiosan-wp-skills`.
 
-[Unreleased]: https://github.com/s3rgiosan/wp-skills/compare/1.32.0...HEAD
+[Unreleased]: https://github.com/s3rgiosan/wp-skills/compare/1.33.0...HEAD
+[1.33.0]: https://github.com/s3rgiosan/wp-skills/compare/1.32.0...1.33.0
 [1.32.0]: https://github.com/s3rgiosan/wp-skills/compare/1.31.0...1.32.0
 [1.31.0]: https://github.com/s3rgiosan/wp-skills/compare/1.30.0...1.31.0
 [1.30.0]: https://github.com/s3rgiosan/wp-skills/compare/1.29.0...1.30.0
