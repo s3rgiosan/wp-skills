@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **wp-design-to-block-theme 1.7.1:** `capture-editor.mjs` reports a route that opens in the classic editor once and leaves it out of the capture, and `compare.mjs --editor` shows it as NOT RUN. ([#63](https://github.com/s3rgiosan/wp-skills/pull/63))
 - **wp-design-to-block-theme 1.7.1:** The `compare.mjs` pixel check compares the average colour of each 100px strip, so a light background change over a large area fails it. ([#63](https://github.com/s3rgiosan/wp-skills/pull/63))
+- **wp-design-to-block-theme 1.7.1:** `capture.mjs` keeps capturing when one route fails to load, marks the failure in `capture.json` and exits `1`. `compare.mjs` shows the route as NOT RUN with the load error. ([#63](https://github.com/s3rgiosan/wp-skills/pull/63))
+- **wp-design-to-block-theme 1.7.1:** The heading outline leaves out headings hidden by opacity, visibility or a position outside the viewport width, such as a closed mini-cart drawer. ([#63](https://github.com/s3rgiosan/wp-skills/pull/63))
 
 ## [1.34.0] - 2026-12-18
 
