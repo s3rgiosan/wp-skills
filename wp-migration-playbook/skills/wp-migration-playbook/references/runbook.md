@@ -54,7 +54,7 @@ wp db cli < /absolute/path/to/legacy-dump.sql   # not `wp db import` (see SKILL.
 Run each subcommand dry-run first, inspect, then `--apply`. Order within Tier 3:
 
 1. [ ] CPT remap / taxonomy consolidation (non-deleting first).
-2. [ ] Media: sideload external CDN images **before** any orphan sweep.
+2. [ ] Media: sideload external CDN images **before** any orphan sweep. Normalize size variants first, give every sideload a date, and check the planned file count per uploads folder against the host limit (`media-deep-dive.md`).
 3. [ ] Media: intersect-before-delete on every attachment drop (SKILL.md §6).
 4. [ ] DNM delete (gated by Phase 5 redirect marker).
 5. [ ] Orphan sweep (after sideload).

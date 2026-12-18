@@ -283,7 +283,75 @@ SELECT COUNT(*) FROM wp_posts
 WHERE post_content REGEXP 'cloudinary\\.com/[^/]+/image/[^/]+/[A-Za-z0-9+/=]+';
 ```
 
-For every distinct host: decide **keep external** (accept the CDN dependency) vs **sideload to uploads** (`media_sideload_image()` + rewrite `<img src>`). Provider-specific URL encodings (e.g. Cloudinary base64 IDs) must be decoded before sideload. See `media-deep-dive.md`.
+`REGEXP_SUBSTR` returns only the first match in each post, so these queries size the work. The sideload parser must read every URL in every post.
+
+The queries above see only `<img src>`. List image hosts from every context too, including protocol-relative `//host/` URLs and JSON-escaped `\/\/` URLs in postmeta:
+
+```sql
+-- Image hosts in any context (src, srcset, CSS, block attrs, links): first image URL per post
+SELECT
+  REGEXP_SUBSTR(
+    REGEXP_SUBSTR(post_content, '(https?:)?//[^/"\'\\s]+/[^"\'\\s()<>]*\\.(jpe?g|png|gif|webp)'),
+    '//[^/]+'
+  ) AS host,
+  COUNT(*) AS posts
+FROM wp_posts
+WHERE post_status = 'publish'
+GROUP BY host
+HAVING host <> ''
+ORDER BY posts DESC;
+
+-- Image hosts in postmeta, plain or JSON-escaped
+SELECT
+  REGEXP_SUBSTR(meta_value, '(https?:)?(//|\\\\/\\\\/)[^/\\\\"\'\\s]+') AS host,
+  COUNT(*) AS n
+FROM wp_postmeta
+WHERE meta_value REGEXP '\\.(jpe?g|png|gif|webp)'
+GROUP BY host
+HAVING host <> ''
+ORDER BY n DESC;
+```
+
+Run the next queries once per host from all three lists. Replace `cdn.example.com` with the host.
+
+```sql
+-- Posts with CDN URLs outside <img src>: srcset, inline style, block attrs, links
+SELECT COUNT(*) AS posts
+FROM wp_posts
+WHERE post_status = 'publish'
+  AND post_content REGEXP '(srcset=["\'][^"\']*|url\\((["\']|&quot;)?|"url":"|href=["\'])(https?:)?//cdn\\.example\\.com/';
+
+-- Posts that link size variants or query-string transforms of one image
+SELECT COUNT(*) AS posts
+FROM wp_posts
+WHERE post_status = 'publish'
+  AND (
+    post_content REGEXP '//cdn\\.example\\.com/[^"\'\\s]*-([0-9]+x[0-9]+|scaled)\\.(jpe?g|png|gif|webp)'
+    OR post_content REGEXP '//cdn\\.example\\.com/[^"\'\\s]*\\.(jpe?g|png|gif|webp)\\?([^"\'\\s]*(&|&amp;|\\\\u0026))?(w|h|width|height)='
+  );
+
+-- Postmeta keys that hold CDN URLs, plain or JSON-escaped
+SELECT meta_key, COUNT(*) AS n
+FROM wp_postmeta
+WHERE meta_value LIKE '%cdn.example.com%'
+GROUP BY meta_key
+ORDER BY n DESC;
+
+-- Destination uploads folder per parent post date (sideloads keyed on the parent post)
+SELECT DATE_FORMAT(post_date, '%Y/%m') AS folder, COUNT(*) AS posts
+FROM wp_posts
+WHERE post_status = 'publish'
+  AND post_content LIKE '%//cdn.example.com/%'
+GROUP BY folder
+ORDER BY posts DESC
+LIMIT 20;
+```
+
+The variant query finds WordPress size suffixes (`-300x200`, `-scaled`) and `w`, `h`, `width` and `height` query parameters, also when `&` is stored as `&amp;` in HTML or as `\u0026` in block attributes. It does not find provider path transforms such as `/w_600,h_400/`: add one query per provider, like the Cloudinary query above. `REGEXP` follows the column collation, so on a case-sensitive collation an uppercase `.JPG` does not match.
+
+The last query counts posts, not files. Get the file count per folder from the parser's dry run, and compare the biggest folder with the host's per-folder file limit. A sideload with no date puts every file in the current month's folder (see `media-deep-dive.md`).
+
+For every distinct host: decide **keep external** (accept the CDN dependency) vs **sideload to uploads** (normalize the URLs, sideload each original once with a date, rewrite every reference). Provider-specific URL encodings (e.g. Cloudinary base64 IDs) must be decoded before sideload. See `media-deep-dive.md`.
 
 ---
 
