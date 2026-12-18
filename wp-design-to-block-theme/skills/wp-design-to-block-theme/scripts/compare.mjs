@@ -9,7 +9,9 @@
  *   - per-section styles: vertical padding, content column offset/width, row item/track count and gap,
  *     heading font metrics, form control height/background, background image presence;
  *   - pixels: full-page screenshot diff ratio, compared in slices so tall pages are read in full
- *     (writes diff-<w>.png, or diff-<w>-<n>.png per differing slice, next to the local capture);
+ *     (writes diff-<w>.png, or diff-<w>-<n>.png per differing slice, next to the local capture).
+ *     The pixel check also fails when the average colour of a 100px strip differs by more than 8 on a
+ *     channel. This check has no flag.
  *   - network: failed requests and console errors on the local site (or in the editor);
  *   - editor (--editor only): invalid blocks, block warnings, placeholders not accepted at capture,
  *     unsettled previews in the editor canvas, and a post type that opens without its template fail;
@@ -39,7 +41,9 @@ Usage:
   node compare.mjs <front-end-capture-dir> <editor-capture-dir> --editor
 
   --tolerance N        px difference allowed for geometry and font metrics (default 2).
-  --pixel-threshold N  max % of differing pixels per screenshot (default 1).
+  --pixel-threshold N  max % of differing pixels per screenshot (default 1). The pixel check also fails
+                       when the average colour of a 100px strip differs by more than 8 on a channel.
+                       This check has no flag.
   --map a=b            pair route folder a (design) with b (local) when their slugs differ.
   --json FILE          also write the full result as JSON.
   --editor             the second capture is capture-editor.mjs output: compare the editor canvas with the
@@ -261,7 +265,8 @@ function checkEditor(flags) {
 /* ------------------------------------------------------------------ Pixel diff */
 
 // Chromium canvases stop reading pixels past ~65k px in one dimension, so tall pages are compared in slices.
-const SLICE_HEIGHT = 8192;
+// The slice height is a multiple of STRIP_HEIGHT, so strips line up with page rows in every slice.
+const SLICE_HEIGHT = 8000;
 // A light background change (white to a pale grey) stays under the per-pixel cut-off on every pixel.
 // The average colour of each horizontal strip catches it.
 const STRIP_HEIGHT = 100;
@@ -311,10 +316,13 @@ async function pixelDiff(page, designPng, localPng, diffBase) {
         const strips = Math.ceil(h / stripHeight);
         const sums = new Float64Array(strips * 6);
         for (let i = 0; i < da.length; i += 4) {
-          const s = Math.floor(i / 4 / width / stripHeight) * 6;
-          for (let ch = 0; ch < 3; ch++) {
-            sums[s + ch] += da[i + ch];
-            sums[s + 3 + ch] += db[i + ch];
+          const row = Math.floor(i / 4 / width);
+          if (top + row < shared) {
+            const s = Math.floor(row / stripHeight) * 6;
+            for (let ch = 0; ch < 3; ch++) {
+              sums[s + ch] += da[i + ch];
+              sums[s + 3 + ch] += db[i + ch];
+            }
           }
           const delta = Math.max(
             Math.abs(da[i] - db[i]),
@@ -334,11 +342,11 @@ async function pixelDiff(page, designPng, localPng, diffBase) {
         different += sliceDifferent;
         for (let n = 0; n < strips; n++) {
           const y = top + n * stripHeight;
-          const rows = Math.min(stripHeight, h - n * stripHeight);
-          // Rows below the shorter screenshot already count as different pixels.
-          if (y + rows > shared) {
+          // Rows below the shorter screenshot count as different pixels; only the rows above it get the colour check.
+          if (y >= shared) {
             break;
           }
+          const rows = Math.min(stripHeight, h - n * stripHeight, shared - y);
           const pixels = rows * width;
           let delta = 0;
           for (let ch = 0; ch < 3; ch++) {
