@@ -9,7 +9,7 @@ Give each route a WordPress home:
 | Design route | WordPress home |
 |---|---|
 | `/` | `templates/front-page.html` |
-| A static page (`/about`, `/pricing`) | A Page whose content references the section patterns, rendered by `page.html` (or `page-<slug>.html` when its chrome differs) |
+| A static page (`/about`, `/pricing`) | A Page whose content references the section patterns, rendered by `page.html` (or `page-<slug>.html` or a selectable template when its chrome differs) |
 | A list of articles (`/blog`) | The posts page, rendered by `home.html` / `archive.html` with a Query Loop |
 | One article (`/blog/[slug]`) | `templates/single.html` |
 | Anything else dynamic (`/products/[id]`) | Raise it: it needs a custom post type or a plugin, plus its template |
@@ -40,9 +40,27 @@ Start with what the design has; add the rest as needed:
 - `front-page.html` (the design's home page)
 - `page.html`, `single.html`, `archive.html`, `search.html`, `404.html`
 
-Each template = header part + one or more patterns + footer part.
+Each template = header part + one or more patterns + footer part, except where the design page leaves a part out (Pages without the site header or footer, below).
 
 **Header variants.** A home page often has a transparent `fixed` header over the hero, and a solid header elsewhere. Compare `header.atTop` in the `sections-*.json` of each route. Build one header part plus a modifier class (for example `is-overlay`) set by the front-page template. Use a second part (`parts/header-overlay.html`) only when the markup differs. If the header also changes on scroll, see the scroll recipe in `interactivity-recipes.md`. A sticky or fixed header sits below the admin bar for logged-in visitors (`html-to-core-blocks.md`, Sticky and fixed elements).
+
+**Pages without the site header or footer.** Some design pages leave out the site header, the footer, or both, such as a landing page with only a logo and a form. One such page gets `page-<slug>.html`. When several pages share that chrome, or editors will add more of them, build one selectable template: `templates/<name>.html` with only the parts the design shows, registered in `theme.json` so editors pick it in the page's Template panel. Keep the content group's `"tagName":"main"`, so the page keeps its landmark and the sticky-footer rule below still applies:
+
+```html
+<!-- wp:group {"tagName":"main"} -->
+<main class="wp-block-group">
+	<!-- wp:post-content {"layout":{"type":"constrained"}} /-->
+</main>
+<!-- /wp:group -->
+```
+
+```json
+"customTemplates": [
+  { "name": "landing", "title": "Landing Page", "postTypes": ["page"] }
+]
+```
+
+`page.html` stays the default page template. The site header and footer stay in their parts and never move into page content, so a change to a part reaches every page that shows it.
 
 **Sticky footer.** Design page roots are often a full-height flex column (`min-height: 100vh; display: flex; flex-direction: column`), which keeps the footer at the bottom of short pages. Once header and footer are template parts, that wrapper is gone. Recreate it once, in the base layout file (`src/frontend/base/layout.css`; `html-to-core-blocks.md`, Theme stylesheets):
 
