@@ -340,49 +340,59 @@ async function captureRoute(browser, url, width, dir, args) {
     deviceScaleFactor: 1,
     ignoreHTTPSErrors: args.insecure || isLocalHost(url),
   });
-  const { page, network } = await openPage(context, url, args.timeout);
+  try {
+    const { page, network } = await openPage(context, url, args.timeout);
 
-  await scrollThrough(page);
-  await settle(page);
+    await scrollThrough(page);
+    await settle(page);
 
-  if (args.header) {
-    const visibleParts = await page.evaluate(
-      (selectors) =>
-        Array.from(document.querySelectorAll(selectors)).filter((el) => el.getBoundingClientRect().height > 0).length,
-      args.header
-    );
-    if (!visibleParts) {
-      console.error(`  ! ${url} @ ${width}px: --header matched no visible element; each <header> is a section.`);
+    if (args.header) {
+      const visibleParts = await page.evaluate(
+        (selectors) =>
+          Array.from(document.querySelectorAll(selectors)).filter((el) => el.getBoundingClientRect().height > 0).length,
+        args.header
+      );
+      if (!visibleParts) {
+        console.error(`  ! ${url} @ ${width}px: --header matched no visible element; each <header> is a section.`);
+      }
     }
+
+    const headerOptions = { header: args.header };
+    const headerAtTop = await page.evaluate(collectHeaderState, headerOptions);
+    await page.evaluate(() => window.scrollTo(0, 600));
+    await page.waitForTimeout(400);
+    const headerScrolled = await page.evaluate(collectHeaderState, headerOptions);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(300);
+
+    await page.screenshot({ path: `${dir}/shot-${width}.png`, fullPage: true });
+    writeFileSync(`${dir}/dom-${width}.html`, await page.content());
+
+    const computed = await page.evaluate(collectComputed, { selectors: args.selectors, props: CAPTURED_PROPS });
+    writeFileSync(`${dir}/computed-${width}.json`, JSON.stringify(computed, null, 2));
+
+    const sections = await page.evaluate(collectSections, { header: args.header, main: args.main });
+    sections.header = { atTop: headerAtTop, scrolled: headerScrolled };
+    writeFileSync(`${dir}/sections-${width}.json`, JSON.stringify(sections, null, 2));
+    writeFileSync(`${dir}/styles-${width}.json`, JSON.stringify(await page.evaluate(collectStyleStats), null, 2));
+    writeFileSync(`${dir}/network-${width}.json`, JSON.stringify(network, null, 2));
+
+    if (args.behaviors) {
+      // The page loaded and the other files are written, so a behavior failure does not fail the breakpoint.
+      try {
+        const behaviors = await captureBehaviors(context, url, args);
+        writeFileSync(`${dir}/behaviors-${width}.json`, JSON.stringify(behaviors, null, 2));
+      } catch (err) {
+        const message = String((err && err.message) || err).split('\n')[0];
+        console.error(`  ! ${url} @ ${width}px: behaviors not captured: ${message}`);
+      }
+    }
+
+    return { failed: network.failed.length, consoleErrors: network.consoleErrors.length };
+  } finally {
+    // A route that fails mid-capture still closes its context.
+    await context.close();
   }
-
-  const headerOptions = { header: args.header };
-  const headerAtTop = await page.evaluate(collectHeaderState, headerOptions);
-  await page.evaluate(() => window.scrollTo(0, 600));
-  await page.waitForTimeout(400);
-  const headerScrolled = await page.evaluate(collectHeaderState, headerOptions);
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.waitForTimeout(300);
-
-  await page.screenshot({ path: `${dir}/shot-${width}.png`, fullPage: true });
-  writeFileSync(`${dir}/dom-${width}.html`, await page.content());
-
-  const computed = await page.evaluate(collectComputed, { selectors: args.selectors, props: CAPTURED_PROPS });
-  writeFileSync(`${dir}/computed-${width}.json`, JSON.stringify(computed, null, 2));
-
-  const sections = await page.evaluate(collectSections, { header: args.header, main: args.main });
-  sections.header = { atTop: headerAtTop, scrolled: headerScrolled };
-  writeFileSync(`${dir}/sections-${width}.json`, JSON.stringify(sections, null, 2));
-  writeFileSync(`${dir}/styles-${width}.json`, JSON.stringify(await page.evaluate(collectStyleStats), null, 2));
-  writeFileSync(`${dir}/network-${width}.json`, JSON.stringify(network, null, 2));
-
-  if (args.behaviors) {
-    const behaviors = await captureBehaviors(context, url, args);
-    writeFileSync(`${dir}/behaviors-${width}.json`, JSON.stringify(behaviors, null, 2));
-  }
-
-  await context.close();
-  return { failed: network.failed.length, consoleErrors: network.consoleErrors.length };
 }
 
 /** Stop before the first capture when --header or --main is not a valid selector list. */
@@ -440,6 +450,7 @@ async function main() {
 
   const manifest = { breakpoints: args.breakpoints, routes: [], capturedAt: new Date().toISOString() };
   const browser = await chromium.launch();
+  let problems = 0;
   try {
     await checkSelectors(browser, args);
     const slugs = uniqueSlugs(routes);
@@ -447,11 +458,20 @@ async function main() {
       const slug = slugs[n];
       const dir = `${outDir}/${slug}`;
       mkdirSync(dir, { recursive: true });
-      manifest.routes.push({ url, dir: slug });
+      const entry = { url, dir: slug };
+      manifest.routes.push(entry);
       for (const width of args.breakpoints) {
-        const { failed, consoleErrors } = await captureRoute(browser, url, width, dir, args);
-        const issues = failed || consoleErrors ? ` (${failed} failed requests, ${consoleErrors} console errors)` : '';
-        console.error(`  ✓ ${slug} @ ${width}px${issues}`);
+        try {
+          const { failed, consoleErrors } = await captureRoute(browser, url, width, dir, args);
+          const issues = failed || consoleErrors ? ` (${failed} failed requests, ${consoleErrors} console errors)` : '';
+          console.error(`  ✓ ${slug} @ ${width}px${issues}`);
+        } catch (err) {
+          // One route that fails to load leaves the other routes and capture.json intact.
+          const message = String(err.message || err).split('\n')[0];
+          entry.failed = { ...entry.failed, [width]: message };
+          problems++;
+          console.error(`  ✗ ${slug} @ ${width}px: ${message}`);
+        }
       }
     }
   } finally {
@@ -459,7 +479,8 @@ async function main() {
   }
 
   writeFileSync(`${outDir}/capture.json`, JSON.stringify(manifest, null, 2));
-  console.error(`\nDone. Capture in ${outDir}`);
+  console.error(`\nDone. Capture in ${outDir}${problems ? ` (${problems} failed captures)` : ''}`);
+  process.exit(problems ? 1 : 0);
 }
 
 main().catch((err) => {

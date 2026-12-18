@@ -81,6 +81,28 @@ export function collectSections({ header = '', main = 'main' } = {}) {
   const text = (el) => (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80);
   // A heading inside hidden content (a collapsed panel, a paginated-away row) is not part of the page as shown.
   const rendered = (el) => el.getClientRects().length > 0;
+  // A heading with visibility hidden is never shown. A heading inside a fixed element (a closed drawer, an
+  // off-canvas menu, a mini-cart overlay) is also hidden by zero opacity or a box outside the viewport width.
+  const shown = (el) => {
+    if (!rendered(el) || !el.checkVisibility({ visibilityProperty: true })) {
+      return false;
+    }
+    let fixed = false;
+    for (let node = el; node && node !== document.documentElement; node = node.parentElement) {
+      if (getComputedStyle(node).position === 'fixed') {
+        fixed = true;
+        break;
+      }
+    }
+    if (!fixed) {
+      return true;
+    }
+    if (!el.checkVisibility({ opacityProperty: true })) {
+      return false;
+    }
+    const r = el.getBoundingClientRect();
+    return r.right > 0 && r.left < document.documentElement.clientWidth;
+  };
   const visible = (el) => el.getBoundingClientRect().height > 0;
   const within = (els, sel) => els.flatMap((el) => Array.from(el.querySelectorAll(sel)));
 
@@ -112,7 +134,7 @@ export function collectSections({ header = '', main = 'main' } = {}) {
     const el = els.reduce((tallest, part) => (rect(part).height > rect(tallest).height ? part : tallest));
     const merged = els.length > 1;
     const isHeaderBand = els === headerBand;
-    const heading = within(els, 'h1, h2, h3').find(rendered);
+    const heading = within(els, 'h1, h2, h3').find(shown);
     // A hidden element (a top bar that collapses on phones) has no box to measure.
     const descendants = within(els, '*').filter(rendered);
     const column = descendants.find((d) => getComputedStyle(d).maxWidth !== 'none');
@@ -142,7 +164,7 @@ export function collectSections({ header = '', main = 'main' } = {}) {
           }
         : null,
       headings: within(els, 'h1, h2, h3, h4')
-        .filter(rendered)
+        .filter(shown)
         .slice(0, 4)
         .map((h) => ({
           tag: h.tagName.toLowerCase(),
@@ -160,7 +182,7 @@ export function collectSections({ header = '', main = 'main' } = {}) {
     };
   });
 
-  const outline = Array.from(document.querySelectorAll('h1, h2, h3')).filter(rendered).map(
+  const outline = Array.from(document.querySelectorAll('h1, h2, h3')).filter(shown).map(
     (h) => `${h.tagName.toLowerCase()}: ${text(h)}`
   );
   return { sections: out, outline, documentHeight: document.documentElement.scrollHeight };

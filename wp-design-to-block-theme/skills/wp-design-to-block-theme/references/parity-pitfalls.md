@@ -12,9 +12,9 @@ node scripts/capture.mjs --routes routes.txt --base http://mysite.test --out cap
 node scripts/compare.mjs capture/design capture/local
 ```
 
-`compare.mjs` exits `0` only when every check passes. For each route and breakpoint, it checks:
+`compare.mjs` exits `0` only when every check passes. A route that `capture.mjs` failed to load shows as NOT RUN with the load error. For each route and breakpoint, it checks:
 
-- **Structure:** the h1–h3 outline (text and order) and the section count.
+- **Structure:** the h1–h3 outline (text and order) and the section count. Headings with visibility hidden are left out. Headings inside a fixed element (a closed mini-cart drawer, for example) are also left out when hidden by opacity or a position outside the viewport width.
 - **Sections**, paired by heading:
   - vertical padding and height
   - content-column left offset **and** width (do inner boxes line up with the centered column?)
@@ -22,7 +22,7 @@ node scripts/compare.mjs capture/design capture/local
   - heading font size, line height, weight
   - form control height and background, and fields without a `name`
   - background image present or missing (is the photo actually showing?)
-- **Pixels:** the full-page diff ratio. Tall pages are compared in slices, so the whole page counts. It writes `diff-<w>.png` into the local capture (or `diff-<w>-<n>.png` per differing slice on tall pages), with differing pixels in red.
+- **Pixels:** the full-page diff ratio. Tall pages are compared in slices, so the whole page counts. It writes `diff-<w>.png` into the local capture (or `diff-<w>-<n>.png` per differing slice on tall pages), with differing pixels in red. A pixel counts as different when a colour channel differs by more than 32, so it also compares the average colour of each 100px strip: a strip that differs by more than 8 (a white background turned pale grey) fails the check, and the report lists its rows.
 - **Network:** failed requests (including lazy-loaded assets, since the capture scrolls the page) and console errors on the local site.
 
 Each route gets a folder named after its path and query (`/about` and `/about/` → `about`, `/shop?cat=a` → `shop--cat-a`). Routes with the same path get the same folder in both captures. Pair routes whose paths differ (design files and WordPress paths) with `--map design=local`.

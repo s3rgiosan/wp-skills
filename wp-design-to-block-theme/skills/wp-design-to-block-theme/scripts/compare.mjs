@@ -9,7 +9,9 @@
  *   - per-section styles: vertical padding, content column offset/width, row item/track count and gap,
  *     heading font metrics, form control height/background, background image presence;
  *   - pixels: full-page screenshot diff ratio, compared in slices so tall pages are read in full
- *     (writes diff-<w>.png, or diff-<w>-<n>.png per differing slice, next to the local capture);
+ *     (writes diff-<w>.png, or diff-<w>-<n>.png per differing slice, next to the local capture).
+ *     The pixel check also fails when the average colour of a 100px strip differs by more than 8 on a
+ *     channel. This check has no flag.
  *   - network: failed requests and console errors on the local site (or in the editor);
  *   - editor (--editor only): invalid blocks, block warnings, placeholders not accepted at capture,
  *     unsettled previews in the editor canvas, and a post type that opens without its template fail;
@@ -39,7 +41,9 @@ Usage:
   node compare.mjs <front-end-capture-dir> <editor-capture-dir> --editor
 
   --tolerance N        px difference allowed for geometry and font metrics (default 2).
-  --pixel-threshold N  max % of differing pixels per screenshot (default 1).
+  --pixel-threshold N  max % of differing pixels per screenshot (default 1). The pixel check also fails
+                       when the average colour of a 100px strip differs by more than 8 on a channel.
+                       This check has no flag.
   --map a=b            pair route folder a (design) with b (local) when their slugs differ.
   --json FILE          also write the full result as JSON.
   --editor             the second capture is capture-editor.mjs output: compare the editor canvas with the
@@ -261,7 +265,12 @@ function checkEditor(flags) {
 /* ------------------------------------------------------------------ Pixel diff */
 
 // Chromium canvases stop reading pixels past ~65k px in one dimension, so tall pages are compared in slices.
-const SLICE_HEIGHT = 8192;
+// The slice height is a multiple of STRIP_HEIGHT, so strips line up with page rows in every slice.
+const SLICE_HEIGHT = 8000;
+// A light background change (white to a pale grey) stays under the per-pixel cut-off on every pixel.
+// The average colour of each horizontal strip catches it.
+const STRIP_HEIGHT = 100;
+const STRIP_DRIFT = 8;
 
 /**
  * Percentage of pixels whose max channel delta exceeds 32; rows past the shorter image count as different.
@@ -270,7 +279,7 @@ const SLICE_HEIGHT = 8192;
  */
 async function pixelDiff(page, designPng, localPng, diffBase) {
   const result = await page.evaluate(
-    async ({ a, b, sliceHeight }) => {
+    async ({ a, b, sliceHeight, stripHeight, stripDrift }) => {
       const load = (src) =>
         new Promise((res, rej) => {
           const img = new Image();
@@ -281,7 +290,9 @@ async function pixelDiff(page, designPng, localPng, diffBase) {
       const [ia, ib] = await Promise.all([load(a), load(b)]);
       const width = Math.min(ia.width, ib.width);
       const height = Math.max(ia.height, ib.height);
+      const shared = Math.min(ia.height, ib.height);
       const slices = [];
+      const drift = [];
       let different = 0;
 
       for (let top = 0; top < height; top += sliceHeight) {
@@ -302,7 +313,17 @@ async function pixelDiff(page, designPng, localPng, diffBase) {
         const octx = out.getContext('2d');
         const diff = octx.createImageData(width, h);
         let sliceDifferent = 0;
+        const strips = Math.ceil(h / stripHeight);
+        const sums = new Float64Array(strips * 6);
         for (let i = 0; i < da.length; i += 4) {
+          const row = Math.floor(i / 4 / width);
+          if (top + row < shared) {
+            const s = Math.floor(row / stripHeight) * 6;
+            for (let ch = 0; ch < 3; ch++) {
+              sums[s + ch] += da[i + ch];
+              sums[s + 3 + ch] += db[i + ch];
+            }
+          }
           const delta = Math.max(
             Math.abs(da[i] - db[i]),
             Math.abs(da[i + 1] - db[i + 1]),
@@ -319,6 +340,22 @@ async function pixelDiff(page, designPng, localPng, diffBase) {
           diff.data[i + 3] = 255;
         }
         different += sliceDifferent;
+        for (let n = 0; n < strips; n++) {
+          const y = top + n * stripHeight;
+          // Rows below the shorter screenshot count as different pixels; only the rows above it get the colour check.
+          if (y >= shared) {
+            break;
+          }
+          const rows = Math.min(stripHeight, h - n * stripHeight, shared - y);
+          const pixels = rows * width;
+          let delta = 0;
+          for (let ch = 0; ch < 3; ch++) {
+            delta = Math.max(delta, Math.abs(sums[n * 6 + ch] - sums[n * 6 + 3 + ch]) / pixels);
+          }
+          if (delta > stripDrift) {
+            drift.push({ y, rows, delta });
+          }
+        }
         octx.putImageData(diff, 0, 0);
         slices.push({
           different: sliceDifferent,
@@ -330,12 +367,15 @@ async function pixelDiff(page, designPng, localPng, diffBase) {
         percent: (different / (width * height)) * 100,
         heights: [ia.height, ib.height],
         slices,
+        drift,
       };
     },
     {
       a: readFileSync(designPng).toString('base64'),
       b: readFileSync(localPng).toString('base64'),
       sliceHeight: SLICE_HEIGHT,
+      stripHeight: STRIP_HEIGHT,
+      stripDrift: STRIP_DRIFT,
     }
   );
 
@@ -346,7 +386,22 @@ async function pixelDiff(page, designPng, localPng, diffBase) {
       writeFileSync(file, Buffer.from(slice.png, 'base64'));
     }
   });
-  return { percent: result.percent, heights: result.heights };
+  return { percent: result.percent, heights: result.heights, drift: driftRanges(result.drift) };
+}
+
+/** Joins adjacent drifting strips into row ranges, each with its largest average colour difference. */
+function driftRanges(strips) {
+  const ranges = [];
+  for (const { y, rows, delta } of strips) {
+    const last = ranges[ranges.length - 1];
+    if (last && last.to === y) {
+      last.to = y + rows;
+      last.delta = Math.max(last.delta, delta);
+    } else {
+      ranges.push({ from: y, to: y + rows, delta });
+    }
+  }
+  return ranges;
 }
 
 /* ------------------------------------------------------------------ Main */
@@ -382,6 +437,8 @@ async function main() {
   const browser = chromium ? await chromium.launch() : null;
   const page = browser ? await browser.newPage() : null;
   const localRoutes = new Set(localManifest.routes.map((r) => r.dir));
+  const skippedRoutes = new Map((localManifest.skipped || []).map((r) => [r.dir, r.reason]));
+  const failedCaptures = (manifest, dir) => manifest.routes.find((r) => r.dir === dir)?.failed || {};
   const results = [];
 
   try {
@@ -390,6 +447,21 @@ async function main() {
       for (const width of designManifest.breakpoints) {
         const entry = { route: route.dir, width, checks: {} };
         results.push(entry);
+        if (skippedRoutes.has(localRoute)) {
+          entry.checks.route = {
+            status: 'NOT RUN',
+            problems: [`"${localRoute}" was skipped at capture (${skippedRoutes.get(localRoute)}); remove it from the routes`],
+          };
+          continue;
+        }
+        const captureErrors = [
+          failedCaptures(designManifest, route.dir)[width] && `${ref} capture failed: ${failedCaptures(designManifest, route.dir)[width]}`,
+          failedCaptures(localManifest, localRoute)[width] && `local capture failed: ${failedCaptures(localManifest, localRoute)[width]}`,
+        ].filter(Boolean);
+        if (captureErrors.length) {
+          entry.checks.route = { status: 'NOT RUN', problems: captureErrors };
+          continue;
+        }
         if (!localRoutes.has(localRoute)) {
           entry.checks.route = { status: 'FAIL', problems: [`no capture for route "${localRoute}" in ${localDir}`] };
           continue;
@@ -427,9 +499,16 @@ async function main() {
         const dShot = `${dPath('shot')}.png`;
         const lShot = `${lPath('shot')}.png`;
         if (page && existsSync(dShot) && existsSync(lShot)) {
-          const { percent, heights } = await pixelDiff(page, dShot, lShot, lPath('diff'));
+          const { percent, heights, drift } = await pixelDiff(page, dShot, lShot, lPath('diff'));
           const problems = [`${percent.toFixed(2)}% pixels differ (${ref} ${heights[0]}px tall, compared ${heights[1]}px)`];
-          entry.checks.pixels = { status: percent > args.pixelThreshold ? 'FAIL' : 'PASS', problems };
+          for (const r of drift.slice(0, 5)) {
+            problems.push(`average colour differs by ${Math.round(r.delta)} at rows ${r.from}-${r.to}px`);
+          }
+          if (drift.length > 5) {
+            problems.push(`average colour differs in ${drift.length - 5} more row ranges`);
+          }
+          const failed = percent > args.pixelThreshold || drift.length > 0;
+          entry.checks.pixels = { status: failed ? 'FAIL' : 'PASS', problems };
         } else {
           entry.checks.pixels = {
             status: 'NOT RUN',

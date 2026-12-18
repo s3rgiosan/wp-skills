@@ -30,7 +30,7 @@
  *   npm i -D playwright && npx playwright install chromium
  */
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { isLocalHost, loadChromium, PLAYWRIGHT_MISSING, scrollThrough, settle } from './lib/browser.mjs';
 import {
@@ -48,6 +48,11 @@ const VIEWPORT_HEIGHT = 900;
 // The editor UI stays at desktop width; only the canvas iframe takes the breakpoint width.
 const EDITOR_WIDTH = 1440;
 const CANVAS = 'iframe[name="editor-canvas"]';
+// The classic post screen has this form. The block editor screen has no #post-body.
+const CLASSIC_FORM = 'form#post #post-body';
+
+/** Thrown when a route opens in the classic editor, which has no block canvas to capture. */
+class ClassicEditorError extends Error {}
 // A cheap page of the site to load the canvas copy into.
 const BLANK_PAGE = '/wp-admin/admin-ajax.php';
 
@@ -229,7 +234,11 @@ function watchEditor(page) {
  */
 async function openEditor(page, editorUrl, width, timeout) {
   await page.goto(editorUrl, { waitUntil: 'load', timeout });
-  await page.waitForSelector(CANVAS, { timeout });
+  // Attached, not visible: #post-body holds only floated columns and has no height.
+  const opened = await page.waitForSelector(`${CANVAS}, ${CLASSIC_FORM}`, { state: 'attached', timeout });
+  if (await opened.evaluate((el) => el.tagName !== 'IFRAME')) {
+    throw new ClassicEditorError('opens in the classic editor');
+  }
   const frame = page.frame({ name: 'editor-canvas' });
   await frame.waitForSelector('.is-root-container', { timeout });
 
@@ -539,6 +548,7 @@ async function main() {
     kind: 'editor',
     breakpoints: args.breakpoints,
     routes: [],
+    skipped: [],
     capturedAt: new Date().toISOString(),
   };
   const browser = await chromium.launch();
@@ -580,6 +590,14 @@ async function main() {
           ].filter(Boolean);
           console.error(`  ✓ ${slug} @ ${width}px${notes.length ? ` (${notes.join(', ')})` : ''}`);
         } catch (err) {
+          if (err instanceof ClassicEditorError) {
+            // Editor parity does not apply to a post that has no block canvas, so the route is left out once.
+            manifest.routes.pop();
+            manifest.skipped.push({ url: route.url, editor: route.editor, dir: slug, reason: 'classic editor' });
+            rmSync(dir, { recursive: true, force: true });
+            console.error(`  - ${slug}: opens in the classic editor; skipped. Remove it from the routes file.`);
+            break;
+          }
           problems++;
           console.error(`  ✗ ${slug} @ ${width}px: ${String(err.message || err).split('\n')[0]}`);
         }
