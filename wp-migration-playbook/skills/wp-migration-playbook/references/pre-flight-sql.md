@@ -283,6 +283,45 @@ SELECT COUNT(*) FROM wp_posts
 WHERE post_content REGEXP 'cloudinary\\.com/[^/]+/image/[^/]+/[A-Za-z0-9+/=]+';
 ```
 
+`REGEXP_SUBSTR` returns only the first match in each post, so these queries size the work. The sideload parser must read every URL in every post.
+
+Run the next queries once per host from the list above. Replace `cdn.example.com` with the host.
+
+```sql
+-- Posts with CDN URLs outside <img src>: srcset, inline style, block attrs, links
+SELECT COUNT(*) AS posts
+FROM wp_posts
+WHERE post_status = 'publish'
+  AND post_content REGEXP '(srcset="[^"]*|url\\(["\']?|"url":"|href=")https?://cdn\\.example\\.com/';
+
+-- Posts that link size variants or transforms of one image
+SELECT COUNT(*) AS posts
+FROM wp_posts
+WHERE post_status = 'publish'
+  AND (
+    post_content REGEXP 'https?://cdn\\.example\\.com/[^"\'\\s]*-[0-9]+x[0-9]+\\.(jpe?g|png|gif|webp)'
+    OR post_content REGEXP 'https?://cdn\\.example\\.com/[^"\'\\s]*\\.(jpe?g|png|gif|webp)\\?([^"\'\\s]*&)?(w|h|width|height)='
+  );
+
+-- Postmeta keys that hold CDN URLs
+SELECT meta_key, COUNT(*) AS n
+FROM wp_postmeta
+WHERE meta_value LIKE '%://cdn.example.com/%'
+GROUP BY meta_key
+ORDER BY n DESC;
+
+-- Destination uploads folder per parent post date (sideloads keyed on the parent post)
+SELECT DATE_FORMAT(post_date, '%Y/%m') AS folder, COUNT(*) AS posts
+FROM wp_posts
+WHERE post_status = 'publish'
+  AND post_content LIKE '%://cdn.example.com/%'
+GROUP BY folder
+ORDER BY posts DESC
+LIMIT 20;
+```
+
+The last query counts posts, not files. Get the file count per folder from the parser's dry run, and compare the biggest folder with the host's per-folder file limit. A sideload with no date puts every file in the current month's folder (see `media-deep-dive.md`).
+
 For every distinct host: decide **keep external** (accept the CDN dependency) vs **sideload to uploads** (`media_sideload_image()` + rewrite `<img src>`). Provider-specific URL encodings (e.g. Cloudinary base64 IDs) must be decoded before sideload. See `media-deep-dive.md`.
 
 ---

@@ -83,7 +83,7 @@ The skill ships seven deep-reference files that load on demand:
 - `runbook.md` — ordered phase sequence for executing a migration (import → pre-flight → URL rewrite → inventory → redirects → transforms → verify → cutover → recovery), plus large-import tuning.
 - `pre-flight-sql.md` — runnable discovery SQL for sizing and scope: volume/cohort, CPTs/taxonomies, users, block + pattern census, shortcodes/oEmbed, plugin-stored redirect hunt, permalink surface, image inventory, external-CDN inventory, pre-delete reference count.
 - `search-replace.md` — serialized-safe URL/domain rewrite with `wp search-replace`: flags, replacement order, multisite, escaped-slash block-URL and GUID-column gotchas.
-- `media-deep-dive.md` — the seven-source reference scanner, ID-preservation mechanism + collision guard, two-tier recovery, sideload pipeline, image-format gotchas (SVG / WebP / animated GIF / oversized / filename collisions / EXIF), orphan detection.
+- `media-deep-dive.md` — the seven-source reference scanner, ID-preservation mechanism + collision guard, two-tier recovery, sideload pipeline (size-variant normalization, dated upload folders), image-format gotchas (SVG / WebP / animated GIF / oversized / filename collisions / EXIF), orphan detection.
 - `cli-flag-conventions.md` — CLI subcommand contract used across every transform / cleanup command. Counter semantics, skip reasons, failure reasons, example skeleton.
 - `media-recovery-checklist.md` — step-by-step recovery when attachments have been wrongly deleted. Includes the dangling-reference scanner.
 - `redirect-source-priority.md` — full priority table for redirect-map source merging plus per-host output formats.
@@ -106,10 +106,11 @@ The single biggest lesson across every migration: **never mutate before you meas
 | **Attachments deleted with files on disk** | Bulk-deleted DNM attachments without intersecting the live reference set; `wp_delete_post( $id, true )` deletes the file too | §6 intersect-before-delete · `media-deep-dive.md` 7-source scanner · `pre-flight-sql.md` §10 |
 | **Homepage deleted by a DNM pass** | `wp_parse_url('/?p=1', PHP_URL_PATH)` returns `/`, so `/?p=N` URLs matched the homepage ID and got deleted | §8 `wp_parse_url` path-vs-query guard |
 | **Sideload pipeline discovered mid-migration** | External-CDN images (Fastly / Cloudinary / etc.) are invisible to attachment counters; only `post_content` parsing finds them | §1 pre-flight · `pre-flight-sql.md` §9 external-CDN inventory |
+| **Sideload filled one uploads folder past the host's file limit** | Sideloads ran with no parent post or date, so every file landed in the current month's folder; size variants of one image were sideloaded as separate files | §6 · `media-deep-dive.md` upload folder + size variants · `pre-flight-sql.md` §9 folder projection |
 | **New site shipped missing redirects** | Read Yoast's lagging `-export-*` snapshot instead of the authoritative `-base` key | §7 Yoast 3-key shape · `pre-flight-sql.md` §6 redirect hunt |
 | **Hundreds of false MISMATCH rows** | Verifier ignored `permalink_structure` and derived URLs from `rewrite.slug` | §8 permalink trap · §9 fallible-verifier cross-check |
 
-All five share the same fix: **measure first.** The playbook makes the measurement step cheap (runnable SQL) and the destructive steps safe (gated, logged, reversible).
+All six share the same fix: **measure first.** The playbook makes the measurement step cheap (runnable SQL) and the destructive steps safe (gated, logged, reversible).
 
 ---
 

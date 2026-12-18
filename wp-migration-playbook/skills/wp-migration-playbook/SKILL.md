@@ -238,11 +238,11 @@ Surviving content references attachments by ID (`wp-image-N` class, `"id":N` blo
 
 ### Do not drop attachments without an intersect
 
-**The single biggest mistake of this playbook** (real production incident): bulk-deleting attachments flagged "do not migrate" without checking whether they're still referenced by surviving content. `wp_delete_post( $id, true )` for attachments calls `wp_delete_attachment()` internally, which also deletes the file from disk. Irrecoverable without backup.
+**The single biggest mistake of this playbook:** bulk-deleting attachments flagged "do not migrate" without checking whether they're still referenced by surviving content. `wp_delete_post( $id, true )` for attachments calls `wp_delete_attachment()` internally, which also deletes the file from disk. Irrecoverable without backup.
 
 **Guardrail:** before deleting any attachment row, intersect its ID with the live reference set computed by scanning surviving `post_content` and `wp_postmeta` (postmeta numeric values, `wp-image-N`, `"id":N`, `attachment_id=N`, filename match, custom image-meta keys). Skip + log instead of delete when the intersection is non-empty.
 
-The full seven-source reference scanner, the ID-preservation mechanism with collision guard, the two-tier recovery, the sideload pipeline, image-format gotchas (SVG / WebP / animated GIF / oversized originals / filename collisions / EXIF), and orphan detection all live in `references/media-deep-dive.md`. Step-by-step recovery when files are already gone lives in `references/media-recovery-checklist.md`.
+The full seven-source reference scanner, the ID-preservation mechanism with collision guard, the two-tier recovery, the sideload pipeline (URL normalization for size variants, dated upload folders), image-format gotchas (SVG / WebP / animated GIF / oversized originals / filename collisions / EXIF), and orphan detection all live in `references/media-deep-dive.md`. Step-by-step recovery when files are already gone lives in `references/media-recovery-checklist.md`.
 
 ---
 
@@ -423,6 +423,8 @@ Cross-check verifier MISMATCH counts against actual site behavior (`get_permalin
 - **Skip the dry-run.** Tier 3 transforms must be dry-run-able by default. The first apply of a new transform should follow a clean dry-run that the operator inspected.
 - **Single-pass migration command.** Bundling Tier 1+2+3 in one CLI invocation means a failure mid-Tier-2 leaves you in an undefined state. Separate subcommands per step + a documented runbook is the auditable shape.
 - **Delete attachments by ID without intersecting with references.** The single most damaging mistake. Always compute the live reference set first.
+- **Sideload with no date.** `media_sideload_image( $url, 0 )` puts every file in the current month's uploads folder, and hosts can cap files per folder. Pass the parent post ID or a `post_date`, and check the per-folder count in the dry run.
+- **Sideload every URL variant.** `photo-300x200.jpg`, `photo.jpg?w=600` and `photo.jpg` are one image. Normalize to the original and sideload it once.
 - **Sideload after the orphan sweep.** Run sideload BEFORE orphan detection, or freshly-imported external images get classified as orphans and dropped.
 - **Treat verifier output as authoritative.** Cross-check with actual `get_permalink()` and browser smoke tests before chasing MISMATCHes as data issues.
 

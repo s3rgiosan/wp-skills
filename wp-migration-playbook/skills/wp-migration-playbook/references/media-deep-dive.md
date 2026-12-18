@@ -89,11 +89,28 @@ The registrar verifies the file exists, INSERTs at the explicit ID, regenerates 
 
 Inline `<img>` tags pointing at external CDNs (Cloudinary, Fastly, custom image hosts) need sideloading: download the file, insert as a local attachment, rewrite the inline `src`.
 
-1. Discover unique external image hosts from `post_content` (see `pre-flight-sql.md` §9).
-2. For each unique URL, `media_sideload_image()` downloads the file, inserts an attachment, returns the new ID.
-3. Rewrite the inline `<img src>` to point at the new uploads URL.
+1. Discover unique external image hosts from `post_content` (see `pre-flight-sql.md` §9). Look past `<img src>`: CDN URLs also sit in `srcset`, inline `style="background-image:url(…)"`, block attributes (`"url":"…"`), links to the full-size file, and postmeta.
+2. Normalize every URL to its original file, then dedupe (see **Size variants** below).
+3. Plan the destination folders and check the per-folder file count (see **Upload folder** below).
+4. For each unique original, sideload the file with a date, insert an attachment, record the new ID.
+5. Rewrite every variant URL that pointed at that original to the new uploads URL.
 
-**Provider quirks:** decode provider-specific URL encodings before sideload (e.g. Cloudinary IDs that arrive base64-encoded or in numeric form). Keep these in per-source handlers.
+**Upload folder:** with `uploads_use_yearmonth_folders` on, `wp_upload_dir( $time )` picks the `YYYY/MM` folder from the time it gets. `media_handle_sideload()` takes that time from `$post_data['post_date']`, then from the parent post's `post_date`, and falls back to `current_time( 'mysql' )`. `media_sideload_image( $url, 0 )` therefore puts every file in the folder of the month the migration runs. On a large import, that one folder holds every sideloaded file, and some hosts cap the number of files per folder. Give each file a date:
+
+- Pass the parent post ID to `media_sideload_image( $url, $post_id )` so the file lands in the parent post's month.
+- When the source file has its own date (a `/YYYY/MM/` segment in the source URL, the source attachment's date), call `download_url()` and `media_handle_sideload( $file_array, $post_id, null, [ 'post_date' => $date ] )`. The attachment row gets the same date. Outside wp-admin, load `wp-admin/includes/file.php`, `media.php` and `image.php` first.
+- Before the first run, count the planned files per destination folder and compare the biggest folder with the host's limit. Ask the host for the limit. If `uploads_use_yearmonth_folders` is off, every file goes to one folder: turn it on for the import or plan the paths yourself.
+
+A sideload pass over a large site can take days. Find a folder problem in the dry run, not when the host sends an email.
+
+**Size variants:** a CDN or a legacy WordPress site links the same image in many forms: WordPress size suffixes (`photo-300x200.jpg`, `photo-scaled.jpg`), query-string transforms (`?w=600&h=400`), and provider path segments (`/w_600,h_400/`). Sideloading each form gives one attachment per variant and many copies of one image. Normalize first:
+
+- Strip the size suffix, the query string and the provider transform segments to get the original URL. Keep the stripping rules in the per-source handlers.
+- Sideload each original once. Keep a map from every variant URL to the new attachment ID.
+- Rewrite each variant to the local original or to the nearest registered size (`wp_get_attachment_image_url( $id, $size )`). In `<img>` tags, add the `wp-image-{ID}` class and remove the old `srcset` and `sizes`. At render, `wp_filter_content_tags()` adds them back from the attachment metadata, but only when the tag has no `srcset`.
+- Check that the normalized original exists before the sideload. If only a sized copy exists at the source, sideload that copy and log it.
+
+**Provider quirks:** decode provider-specific URL encodings before sideload (e.g. Cloudinary IDs that arrive base64-encoded or in numeric form). Keep these in per-source handlers. `media_sideload_image()` only accepts a URL whose path, before any `?`, has an image extension (`jpg`, `jpeg`, `jpe`, `png`, `gif`, `webp`, extendable with the `image_sideload_extensions` filter). A transform URL with no extension fails with `Invalid image URL.` until it is normalized.
 
 **Filename collisions:** `media_sideload_image()` appends `-1`, `-2`, … when two sideloads share a basename. The rewriter must look up the *actual* new path from the inserted attachment row — never derive it from the source URL.
 
