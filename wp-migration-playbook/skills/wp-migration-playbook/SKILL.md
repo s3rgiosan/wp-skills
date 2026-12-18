@@ -423,7 +423,7 @@ Cross-check verifier MISMATCH counts against actual site behavior (`get_permalin
 - **Skip the dry-run.** Tier 3 transforms must be dry-run-able by default. The first apply of a new transform should follow a clean dry-run that the operator inspected.
 - **Single-pass migration command.** Bundling Tier 1+2+3 in one CLI invocation means a failure mid-Tier-2 leaves you in an undefined state. Separate subcommands per step + a documented runbook is the auditable shape.
 - **Delete attachments by ID without intersecting with references.** The single most damaging mistake. Always compute the live reference set first.
-- **Sideload with no date.** `media_sideload_image( $url, 0 )` puts every file in the current month's uploads folder, and hosts can cap files per folder. Pass the parent post ID or a `post_date`, and check the per-folder count in the dry run.
+- **Sideload with no date.** With no parent post and no global `$post`, `media_sideload_image( $url, 0 )` puts every file in the current month's uploads folder, and some hosts cap files per folder. Pass the parent post ID or a `post_date`, and check the per-folder count in the dry run.
 - **Sideload every URL variant.** `photo-300x200.jpg`, `photo.jpg?w=600` and `photo.jpg` are one image. Normalize to the original and sideload it once.
 - **Sideload after the orphan sweep.** Run sideload BEFORE orphan detection, or freshly-imported external images get classified as orphans and dropped.
 - **Treat verifier output as authoritative.** Cross-check with actual `get_permalink()` and browser smoke tests before chasing MISMATCHes as data issues.
@@ -435,7 +435,7 @@ Cross-check verifier MISMATCH counts against actual site behavior (`get_permalin
 - `references/runbook.md` — ordered phase sequence for executing a migration, plus large-import tuning.
 - `references/search-replace.md` — serialized-safe URL / domain rewrite (`wp search-replace`), multisite and block-URL gotchas.
 - `references/pre-flight-sql.md` — runnable discovery SQL for sizing, scope, and recovery planning.
-- `references/media-deep-dive.md` — reference scanner, ID preservation, recovery, sideload, image-format gotchas.
+- `references/media-deep-dive.md` — reference scanner, ID preservation, recovery, sideload (dated upload folders, size variants), image-format gotchas.
 - `references/cli-flag-conventions.md` — CLI subcommand contract used across every transform/cleanup command.
 - `references/media-recovery-checklist.md` — step-by-step recovery when attachments have been wrongly deleted.
 - `references/redirect-source-priority.md` — full priority table for redirect-map source merging.

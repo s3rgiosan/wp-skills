@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **wp-migration-playbook 1.1.0:** Sideload guidance for the uploads folder: each sideload gets a parent post or a `post_date`, and the dry run checks the planned file count per folder against the host limit. ([#62](https://github.com/s3rgiosan/wp-skills/pull/62))
 - **wp-migration-playbook 1.1.0:** Size-variant and transform URLs of one image are normalized to the original and sideloaded once. ([#62](https://github.com/s3rgiosan/wp-skills/pull/62))
-- **wp-migration-playbook 1.1.0:** Pre-flight queries find CDN URLs outside `<img src>`, size variants, postmeta keys with CDN URLs, and the destination folder per parent post date. ([#62](https://github.com/s3rgiosan/wp-skills/pull/62))
+- **wp-migration-playbook 1.1.0:** Pre-flight queries list image hosts from every context, including postmeta, and find CDN URLs outside `<img src>`, size variants, postmeta keys with CDN URLs, and the destination folder per parent post date. ([#62](https://github.com/s3rgiosan/wp-skills/pull/62))
 
 ## [1.33.0] - 2026-12-18
 
