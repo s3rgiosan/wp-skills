@@ -15,11 +15,14 @@
  *   - network-<w>.json    failed canvas and REST requests, and editor console errors
  *   - editor-<w>.json     invalid blocks, block placeholders and warnings, blocks previewed with ServerSideRender,
  *                         and the rendering mode the post type opens in by default
- * plus <out>/capture.json listing the routes, their editor URLs and the breakpoints.
+ * plus <out>/capture.json listing the routes, their editor URLs and the breakpoints. Editor URLs, the canvas
+ * document, failed requests, console errors and printed errors show the dashboard URL as `~/`, so the dashboard
+ * path stays out of them.
  *
  * Usage:
  *   node capture-editor.mjs --routes FILE --base URL [--out DIR] [--breakpoints 390,768,1280]
  *     [--user NAME --password PASS] [--allow-placeholder core/xyz ...] [--timeout 60000] [--insecure]
+ *     [--admin-url URL]
  *
  * Credentials come from --user/--password or the WP_USER/WP_PASSWORD environment variables. The session
  * lives in memory only: nothing is written to disk but the capture. HTTPS certificate errors are ignored only
@@ -61,10 +64,13 @@ const HELP = `capture-editor.mjs — capture the block editor canvas for editor 
 Usage:
   node capture-editor.mjs --routes FILE --base URL [--out DIR] [--breakpoints 390,768,1280]
     [--user NAME --password PASS] [--allow-placeholder core/xyz ...] [--timeout 60000] [--insecure]
+    [--admin-url URL]
 
   --routes FILE   one front-end path per line (# comments allowed). The admin bar's edit link on that
                   page picks the editor. Override it with "path => editor-url", e.g.
-                  "/news/ => /wp-admin/site-editor.php?postType=wp_template&postId=acme//home&canvas=edit".
+                  "/news/ => ~/site-editor.php?postType=wp_template&postId=acme//home&canvas=edit".
+                  An editor URL that starts with "~/" is relative to the dashboard URL.
+  --admin-url URL the dashboard URL that "~/" stands for (default <base>/wp-admin/).
   --base URL      the local site, e.g. http://mysite.test.
   --insecure      ignore HTTPS certificate errors. Applies by default only to a local --base
                   (localhost, 127.0.0.1, ::1, *.test, *.localhost).
@@ -91,6 +97,7 @@ function parseArgs(argv) {
     password: process.env.WP_PASSWORD || null,
     allowPlaceholder: [],
     insecure: false,
+    adminUrl: null,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -126,6 +133,9 @@ function parseArgs(argv) {
       case '--insecure':
         args.insecure = true;
         break;
+      case '--admin-url':
+        args.adminUrl = argv[++i];
+        break;
       case '--timeout': {
         const t = parseInt(argv[++i], 10);
         args.timeout = Number.isFinite(t) && t > 0 ? t : 60000;
@@ -138,19 +148,40 @@ function parseArgs(argv) {
   return args;
 }
 
-/** Routes file lines: a front-end path, optionally followed by "=> editor-url". */
-function readRoutes(file, base) {
+/**
+ * Routes file lines: a front-end path, optionally followed by "=> editor-url". An editor URL that starts with
+ * "~/" resolves against the dashboard URL.
+ */
+function readRoutes(file, base, admin) {
   return readFileSync(file, 'utf8')
     .split('\n')
     .map((l) => l.replace(/#.*/, '').trim())
     .filter(Boolean)
     .map((line) => {
       const [path, editor] = line.split('=>').map((s) => s.trim());
-      return {
-        url: new URL(path, base).href,
-        editor: editor ? new URL(editor, base).href : null,
-      };
+      let editorUrl = null;
+      if (editor) {
+        editorUrl = editor.startsWith('~/') ? new URL(editor.slice(2), admin).href : new URL(editor, base).href;
+      }
+      return { url: new URL(path, base).href, editor: editorUrl };
     });
+}
+
+/** The dashboard URL, once known: the last error message is masked with it too. */
+let maskBase = null;
+
+/**
+ * Text with the dashboard URL, absolute or as a path, shown as "~/". The path is replaced only where a path
+ * starts, so the same path on another host stays.
+ */
+function maskAdmin(text, admin) {
+  const { href, pathname } = new URL(admin);
+  const masked = String(text).split(href).join('~/');
+  if (pathname === '/') {
+    return masked;
+  }
+  const path = pathname.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return masked.replace(new RegExp(`(^|[\\s'"(=,])${path}`, 'g'), '$1~/');
 }
 
 /* ------------------------------------------------------------------ Session */
@@ -234,6 +265,10 @@ function watchEditor(page) {
  */
 async function openEditor(page, editorUrl, width, timeout) {
   await page.goto(editorUrl, { waitUntil: 'load', timeout });
+  // WordPress sends a request it cannot authorise to the login page; waiting for the canvas there only times out.
+  if (new URL(page.url()).pathname.endsWith('/wp-login.php')) {
+    throw new Error('the editor URL opened the login page: check the editor URL in the routes file and the login');
+  }
   // Attached, not visible: #post-body holds only floated columns and has no height.
   const opened = await page.waitForSelector(`${CANVAS}, ${CLASSIC_FORM}`, { state: 'attached', timeout });
   if (await opened.evaluate((el) => el.tagName !== 'IFRAME')) {
@@ -493,7 +528,7 @@ async function captureRoute(context, route, width, dir, args) {
     writeFileSync(`${dir}/styles-${width}.json`, JSON.stringify(await frame.evaluate(collectStyleStats), null, 2));
 
     const editor = {
-      editorUrl: route.editor,
+      editorUrl: maskAdmin(route.editor, args.adminUrl),
       postType,
       renderingMode: mode,
       defaultRenderingMode: defaultMode,
@@ -504,10 +539,13 @@ async function captureRoute(context, route, width, dir, args) {
     writeFileSync(`${dir}/editor-${width}.json`, JSON.stringify(editor, null, 2));
 
     const snapshot = await frame.evaluate(snapshotCanvas);
-    writeFileSync(`${dir}/dom-${width}.html`, snapshot.html);
+    writeFileSync(`${dir}/dom-${width}.html`, maskAdmin(snapshot.html, args.adminUrl));
     await screenshotSnapshot(context, args.base, snapshot, width, `${dir}/shot-${width}.png`, args.timeout);
 
-    const network = { failed: log.failed, consoleErrors: log.consoleErrors };
+    const network = {
+      failed: log.failed.map((f) => ({ ...f, url: maskAdmin(f.url, args.adminUrl) })),
+      consoleErrors: log.consoleErrors.map((e) => maskAdmin(e, args.adminUrl)),
+    };
     writeFileSync(`${dir}/network-${width}.json`, JSON.stringify(network, null, 2));
     return { editor, network };
   } finally {
@@ -540,7 +578,9 @@ async function main() {
     process.exit(1);
   }
   const base = new URL(args.base).origin + '/';
-  const routes = readRoutes(args.routesFile, base);
+  args.adminUrl = new URL(args.adminUrl || '/wp-admin/', base).href.replace(/\/?$/, '/');
+  maskBase = args.adminUrl;
+  const routes = readRoutes(args.routesFile, base, args.adminUrl);
   const outDir = resolve(args.out);
   mkdirSync(outDir, { recursive: true });
 
@@ -575,7 +615,7 @@ async function main() {
       }
       const dir = `${outDir}/${slug}`;
       mkdirSync(dir, { recursive: true });
-      manifest.routes.push({ url: route.url, editor: route.editor, dir: slug });
+      manifest.routes.push({ url: route.url, editor: maskAdmin(route.editor, args.adminUrl), dir: slug });
       for (const width of args.breakpoints) {
         try {
           const { editor, network } = await captureRoute(context, route, width, dir, args);
@@ -593,13 +633,13 @@ async function main() {
           if (err instanceof ClassicEditorError) {
             // Editor parity does not apply to a post that has no block canvas, so the route is left out once.
             manifest.routes.pop();
-            manifest.skipped.push({ url: route.url, editor: route.editor, dir: slug, reason: 'classic editor' });
+            manifest.skipped.push({ url: route.url, editor: maskAdmin(route.editor, args.adminUrl), dir: slug, reason: 'classic editor' });
             rmSync(dir, { recursive: true, force: true });
             console.error(`  - ${slug}: opens in the classic editor; skipped. Remove it from the routes file.`);
             break;
           }
           problems++;
-          console.error(`  ✗ ${slug} @ ${width}px: ${String(err.message || err).split('\n')[0]}`);
+          console.error(`  ✗ ${slug} @ ${width}px: ${maskAdmin(String(err.message || err).split('\n')[0], args.adminUrl)}`);
         }
       }
     }
@@ -613,6 +653,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error(err.message || err);
+  console.error(maskBase ? maskAdmin(err.message || err, maskBase) : err.message || err);
   process.exit(1);
 });

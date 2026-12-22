@@ -11,13 +11,14 @@
  *   - sections-<w>.json   per-section geometry and styles, heading outline, header state before/after scroll
  *   - styles-<w>.json     page-wide style tallies and custom properties, read by css-tokens.mjs
  *   - network-<w>.json    failed requests (4xx/5xx, aborted) and console errors
+ *   - masks-<w>.json      (--mask) the boxes painted over in the screenshot
  *   - behaviors-<w>.json  (--behaviors) state changes caused by clicking each control
  * plus <out>/capture.json listing the routes and breakpoints.
  *
  * Usage:
  *   node capture.mjs <url|file> [<url|file> ...] [--routes FILE] [--base URL|DIR] [--out DIR]
  *     [--breakpoints 390,768,1280] [--selectors "body,h1,..."] [--timeout 60000] [--behaviors] [--max-triggers 40]
- *     [--insecure] [--header LIST] [--main LIST]
+ *     [--insecure] [--header LIST] [--main LIST] [--mask LIST] [--hide LIST]
  *
  * HTTPS certificate errors are ignored only for a local page (localhost, 127.0.0.1, ::1, *.test, *.localhost),
  * where sites use a local CA; pass --insecure to ignore them for another host.
@@ -47,7 +48,7 @@ const HELP = `capture.mjs — capture pages for block-theme translation and pari
 Usage:
   node capture.mjs <url|file> [<url|file> ...] [--routes FILE] [--base URL|DIR] [--out DIR]
     [--breakpoints 390,768,1280] [--selectors "body,h1,..."] [--timeout 60000] [--behaviors] [--max-triggers 40] [--insecure]
-    [--header LIST] [--main LIST]
+    [--header LIST] [--main LIST] [--mask LIST] [--hide LIST]
 
   --routes FILE     one path or URL per line (# comments allowed); paths resolve against --base
                     or the first URL's origin. A capture-editor.mjs routes file works as it is:
@@ -61,8 +62,15 @@ Usage:
   --header LIST     elements that form one header section, for a header built from several elements
                     (e.g. "#top-header, #main-header"). Default: each <header> is a section.
   --main LIST       elements that hold the content sections, for a page without <main> (e.g. "#main-content").
+  --mask LIST       elements whose content changes between loads (calendars, random products, feeds,
+                    embeds): the screenshot paints a solid box over each visible match, so the pixel
+                    check compares only their position and size, and their headings and form controls
+                    are left out of the section data. Repeatable; the lists add up.
+  --hide LIST       overlays that are not part of the page (cookie banners, chat buttons): they get
+                    visibility: hidden before any measurement. Repeatable; the lists add up.
 
-Writes <out>/<route>/{shot,dom,computed,sections,styles,network}-<w>.* per breakpoint (default out ./design-capture).
+Writes <out>/<route>/{shot,dom,computed,sections,styles,network}-<w>.* per breakpoint, plus masks-<w>.json
+with --mask (default out ./design-capture).
 Capture the design and the WordPress rebuild with the same routes, then diff them with compare.mjs.
 Requires Playwright in the current directory: npm i -D playwright && npx playwright install chromium`;
 
@@ -80,6 +88,8 @@ function parseArgs(argv) {
     insecure: false,
     header: '',
     main: 'main',
+    mask: [],
+    hide: [],
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -114,6 +124,17 @@ function parseArgs(argv) {
       case '--insecure':
         args.insecure = true;
         break;
+      case '--mask':
+      case '--hide': {
+        const value = argv[++i];
+        if (!value || value.startsWith('--')) {
+          args.help = true;
+          args.usageError = `${a} needs a selector.`;
+          break;
+        }
+        args[a.slice(2)].push(value);
+        break;
+      }
       case '--header':
       case '--main': {
         const value = argv[++i];
@@ -158,7 +179,10 @@ async function openPage(context, url, timeout) {
   });
   page.on('console', (msg) => {
     if (msg.type() === 'error') {
-      network.consoleErrors.push(msg.text());
+      // "Failed to load resource" does not name the resource; its location does.
+      const text = msg.text();
+      const at = msg.location()?.url;
+      network.consoleErrors.push(/^Failed to load resource/.test(text) && at && !text.includes(at) ? `${text} (${at})` : text);
     }
   });
   page.on('pageerror', (err) => network.consoleErrors.push(String(err.message || err)));
@@ -343,6 +367,9 @@ async function captureRoute(browser, url, width, dir, args) {
   try {
     const { page, network } = await openPage(context, url, args.timeout);
 
+    if (args.hide.length) {
+      await page.addStyleTag({ content: `${args.hide.join(', ')} { visibility: hidden !important; }` });
+    }
     await scrollThrough(page);
     await settle(page);
 
@@ -365,13 +392,29 @@ async function captureRoute(browser, url, width, dir, args) {
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(300);
 
-    await page.screenshot({ path: `${dir}/shot-${width}.png`, fullPage: true });
+    if (args.mask.length) {
+      const masked = page.locator(args.mask.join(', ')).filter({ visible: true });
+      const boxes = (await masked.evaluateAll((els) =>
+        els.map((el) => {
+          const r = el.getBoundingClientRect();
+          return { x: Math.round(r.left + scrollX), y: Math.round(r.top + scrollY), width: Math.round(r.width), height: Math.round(r.height) };
+        })
+      )).sort((a, b) => a.y - b.y || a.x - b.x);
+      writeFileSync(`${dir}/masks-${width}.json`, JSON.stringify(boxes, null, 2));
+      await page.screenshot({ path: `${dir}/shot-${width}.png`, fullPage: true, mask: [masked], maskColor: '#808080' });
+    } else {
+      await page.screenshot({ path: `${dir}/shot-${width}.png`, fullPage: true });
+    }
     writeFileSync(`${dir}/dom-${width}.html`, await page.content());
 
     const computed = await page.evaluate(collectComputed, { selectors: args.selectors, props: CAPTURED_PROPS });
     writeFileSync(`${dir}/computed-${width}.json`, JSON.stringify(computed, null, 2));
 
-    const sections = await page.evaluate(collectSections, { header: args.header, main: args.main });
+    const sections = await page.evaluate(collectSections, {
+      header: args.header,
+      main: args.main,
+      exclude: args.mask.join(', '),
+    });
     sections.header = { atTop: headerAtTop, scrolled: headerScrolled };
     writeFileSync(`${dir}/sections-${width}.json`, JSON.stringify(sections, null, 2));
     writeFileSync(`${dir}/styles-${width}.json`, JSON.stringify(await page.evaluate(collectStyleStats), null, 2));
@@ -398,7 +441,7 @@ async function captureRoute(browser, url, width, dir, args) {
 /** Stop before the first capture when --header or --main is not a valid selector list. */
 async function checkSelectors(browser, args) {
   const page = await browser.newPage();
-  const selectors = [args.header, `:is(${args.main}) > *`].filter(Boolean);
+  const selectors = [args.header, `:is(${args.main}) > *`, ...args.mask, ...args.hide].filter(Boolean);
   const invalid = await page.evaluate((list) => {
     for (const selector of list) {
       try {
@@ -411,7 +454,7 @@ async function checkSelectors(browser, args) {
   }, selectors);
   await page.close();
   if (invalid) {
-    throw new Error(`Invalid selector for --header or --main: ${invalid}`);
+    throw new Error(`Invalid selector for --header, --main, --mask or --hide: ${invalid}`);
   }
 }
 
@@ -448,7 +491,13 @@ async function main() {
   }
   mkdirSync(outDir, { recursive: true });
 
-  const manifest = { breakpoints: args.breakpoints, routes: [], capturedAt: new Date().toISOString() };
+  const manifest = {
+    breakpoints: args.breakpoints,
+    routes: [],
+    mask: args.mask,
+    hide: args.hide,
+    capturedAt: new Date().toISOString(),
+  };
   const browser = await chromium.launch();
   let problems = 0;
   try {

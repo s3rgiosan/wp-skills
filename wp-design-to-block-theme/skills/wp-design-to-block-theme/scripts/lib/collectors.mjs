@@ -51,8 +51,10 @@ export function collectComputed({ selectors, props }) {
  *     element, its bottom padding from the last one, and its other styles from the tallest one. A matched
  *     element inside another band is measured with that band.
  *   - `main`: a selector list for the elements that hold the content bands, for a page without <main>.
+ *   - `exclude`: a selector list for live content (the masks of capture.mjs). Its headings and form controls are
+ *     left out of the outline and the section data, because their text changes between loads.
  */
-export function collectSections({ header = '', main = 'main' } = {}) {
+export function collectSections({ header = '', main = 'main', exclude = '' } = {}) {
   const pick = (el, props) => {
     const cs = getComputedStyle(el);
     const out = {};
@@ -104,6 +106,7 @@ export function collectSections({ header = '', main = 'main' } = {}) {
     return r.right > 0 && r.left < document.documentElement.clientWidth;
   };
   const visible = (el) => el.getBoundingClientRect().height > 0;
+  const excluded = (el) => Boolean(exclude) && el.closest(exclude) !== null;
   const within = (els, sel) => els.flatMap((el) => Array.from(el.querySelectorAll(sel)));
 
   const matched = header ? Array.from(document.querySelectorAll(header)).filter(visible) : [];
@@ -134,7 +137,9 @@ export function collectSections({ header = '', main = 'main' } = {}) {
     const el = els.reduce((tallest, part) => (rect(part).height > rect(tallest).height ? part : tallest));
     const merged = els.length > 1;
     const isHeaderBand = els === headerBand;
-    const heading = within(els, 'h1, h2, h3').find(shown);
+    // A band that is all live content keeps its own heading as its label (a "Related products" title).
+    const heading =
+      within(els, 'h1, h2, h3').find((h) => shown(h) && !excluded(h)) || within(els, 'h1, h2, h3').find(shown);
     // A hidden element (a top bar that collapses on phones) has no box to measure.
     const descendants = within(els, '*').filter(rendered);
     const column = descendants.find((d) => getComputedStyle(d).maxWidth !== 'none');
@@ -164,7 +169,7 @@ export function collectSections({ header = '', main = 'main' } = {}) {
           }
         : null,
       headings: within(els, 'h1, h2, h3, h4')
-        .filter(shown)
+        .filter((h) => shown(h) && !excluded(h))
         .slice(0, 4)
         .map((h) => ({
           tag: h.tagName.toLowerCase(),
@@ -172,6 +177,7 @@ export function collectSections({ header = '', main = 'main' } = {}) {
           ...pick(h, ['font-family', 'font-size', 'font-weight', 'line-height', 'letter-spacing']),
         })),
       controls: within(els, 'input:not([type=hidden]), select, textarea')
+        .filter((c) => !excluded(c))
         .slice(0, 4)
         .map((c) => ({
           tag: c.tagName.toLowerCase(),
@@ -182,7 +188,7 @@ export function collectSections({ header = '', main = 'main' } = {}) {
     };
   });
 
-  const outline = Array.from(document.querySelectorAll('h1, h2, h3')).filter(shown).map(
+  const outline = Array.from(document.querySelectorAll('h1, h2, h3')).filter((h) => shown(h) && !excluded(h)).map(
     (h) => `${h.tagName.toLowerCase()}: ${text(h)}`
   );
   return { sections: out, outline, documentHeight: document.documentElement.scrollHeight };
