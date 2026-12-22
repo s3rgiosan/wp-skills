@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.35.0] - 2026-12-22
+
 ### Added
 
 - **wp-design-to-block-theme 1.8.0:** `capture.mjs --mask <selectors>` paints a solid box over live content such as calendars, random products, feeds and embeds, and leaves its headings and form controls out of the section data. `--hide <selectors>` hides overlays that come and go by timing, such as cookie banners. `compare.mjs` warns when the two captures used different lists, and in `--editor` mode when the front end was masked. ([#64](https://github.com/s3rgiosan/wp-skills/pull/64))
@@ -417,7 +419,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **wp-mnemon 1.0.0:** Skill that documents the architecture of a WordPress plugin.
 - **Repository:** The repository is a Claude Code plugin marketplace named `s3rgiosan-wp-skills`.
 
-[Unreleased]: https://github.com/s3rgiosan/wp-skills/compare/1.34.1...HEAD
+[Unreleased]: https://github.com/s3rgiosan/wp-skills/compare/1.35.0...HEAD
+[1.35.0]: https://github.com/s3rgiosan/wp-skills/compare/1.34.1...1.35.0
 [1.34.1]: https://github.com/s3rgiosan/wp-skills/compare/1.34.0...1.34.1
 [1.34.0]: https://github.com/s3rgiosan/wp-skills/compare/1.33.0...1.34.0
 [1.33.0]: https://github.com/s3rgiosan/wp-skills/compare/1.32.0...1.33.0
