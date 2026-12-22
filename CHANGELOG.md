@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **wp-design-to-block-theme 1.8.0:** `capture.mjs --mask <selectors>` paints a solid box over live content such as calendars, random products, feeds and embeds, and leaves its headings and form controls out of the section data. `--hide <selectors>` hides overlays that come and go by timing, such as cookie banners. `compare.mjs` warns when the two captures used different lists, and in `--editor` mode when the front end was masked. ([#64](https://github.com/s3rgiosan/wp-skills/pull/64))
-- **wp-design-to-block-theme 1.8.0:** `compare.mjs --ignore-request` and `--ignore-console` count third-party requests that the test network blocks on purpose without failing the network check. `--json` and `--table` write the result as JSON and as one tab-separated line per route and breakpoint. ([#64](https://github.com/s3rgiosan/wp-skills/pull/64))
+- **wp-design-to-block-theme 1.8.0:** `compare.mjs --ignore-request` and `--ignore-console` count third-party requests that the test network blocks on purpose without failing the network check. `--table` writes the result as one tab-separated line per route and breakpoint. ([#64](https://github.com/s3rgiosan/wp-skills/pull/64))
 - **wp-design-to-block-theme 1.8.0:** An editor URL in a routes file that starts with `~/` is relative to the dashboard URL (`capture-editor.mjs --admin-url`, default `/wp-admin/`), and the editor URLs, canvas document, failed requests and console errors in the output show the dashboard URL as `~/`. ([#64](https://github.com/s3rgiosan/wp-skills/pull/64))
 
 ### Fixed
