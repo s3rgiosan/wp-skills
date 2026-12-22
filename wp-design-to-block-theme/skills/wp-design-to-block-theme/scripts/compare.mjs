@@ -12,7 +12,9 @@
  *     (writes diff-<w>.png, or diff-<w>-<n>.png per differing slice, next to the local capture).
  *     The pixel check also fails when the average colour of a 100px strip differs by more than 8 on a
  *     channel. This check has no flag.
- *   - network: failed requests and console errors on the local site (or in the editor);
+ *   - network: failed requests and console errors on the local site (or in the editor). URLs are shown
+ *     without their query string, and repeated lines are counted once, in sorted order. A request or
+ *     console error that matches --ignore-request or --ignore-console is counted as ignored, not as a failure;
  *   - editor (--editor only): invalid blocks, block warnings, placeholders not accepted at capture,
  *     unsettled previews in the editor canvas, and a post type that opens without its template fail;
  *     blocks previewed with ServerSideRender are listed.
@@ -22,7 +24,8 @@
  *
  * Usage:
  *   node compare.mjs <design-capture-dir> <local-capture-dir> [--tolerance 2] [--pixel-threshold 1]
- *     [--map design-route=local-route ...] [--json FILE]
+ *     [--map design-route=local-route ...] [--json FILE] [--table FILE]
+ *     [--ignore-request REGEX ...] [--ignore-console REGEX ...]
  *   node compare.mjs <front-end-capture-dir> <editor-capture-dir> --editor
  *
  * Requires Playwright (used to decode and diff the screenshots), beside this script or in the current directory.
@@ -37,7 +40,8 @@ the WordPress front end and its block editor
 
 Usage:
   node compare.mjs <design-capture-dir> <local-capture-dir> [--tolerance 2] [--pixel-threshold 1]
-    [--map design-route=local-route ...] [--json FILE]
+    [--map design-route=local-route ...] [--json FILE] [--table FILE]
+    [--ignore-request REGEX ...] [--ignore-console REGEX ...]
   node compare.mjs <front-end-capture-dir> <editor-capture-dir> --editor
 
   --tolerance N        px difference allowed for geometry and font metrics (default 2).
@@ -46,6 +50,12 @@ Usage:
                        This check has no flag.
   --map a=b            pair route folder a (design) with b (local) when their slugs differ.
   --json FILE          also write the full result as JSON.
+  --table FILE         also write one tab-separated line per route and breakpoint: page heights, height
+                       change, pixel difference, colour drift ranges and the status of each check.
+  --ignore-request RE  a failed request whose URL matches the regular expression is not a failure
+                       (a third party that the test network blocks). A console error that names a
+                       matching URL is ignored too. Repeatable.
+  --ignore-console RE  a console error whose text matches is not a failure. Repeatable.
   --editor             the second capture is capture-editor.mjs output: compare the editor canvas with the
                        front end, and check the editor's invalid blocks, warnings, placeholders
                        (accept a placeholder with capture-editor.mjs --allow-placeholder) and that each
@@ -54,7 +64,17 @@ Usage:
 Exit 0 = pass, 1 = fail. NOT RUN is never a pass.`;
 
 function parseArgs(argv) {
-  const args = { dirs: [], tolerance: 2, pixelThreshold: 1, map: {}, json: null, editor: false };
+  const args = {
+    dirs: [],
+    tolerance: 2,
+    pixelThreshold: 1,
+    map: {},
+    json: null,
+    table: null,
+    editor: false,
+    ignoreRequest: [],
+    ignoreConsole: [],
+  };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     switch (a) {
@@ -76,6 +96,20 @@ function parseArgs(argv) {
       case '--json':
         args.json = argv[++i];
         break;
+      case '--table':
+        args.table = argv[++i];
+        break;
+      case '--ignore-request':
+      case '--ignore-console': {
+        const key = a === '--ignore-request' ? 'ignoreRequest' : 'ignoreConsole';
+        try {
+          args[key].push(new RegExp(argv[++i]));
+        } catch (err) {
+          args.help = true;
+          args.usageError = `${a}: ${err.message}`;
+        }
+        break;
+      }
       case '--editor':
         args.editor = true;
         break;
@@ -262,6 +296,52 @@ function checkEditor(flags) {
   return { status: problems.length ? 'FAIL' : 'PASS', problems, info };
 }
 
+/** A URL without its query string or fragment: cache-busting values change on every load. */
+const bareUrl = (url) => String(url).replace(/[?#].*$/, '');
+
+/** The same text with each URL in it cut at its query string. */
+const bareUrls = (text) => String(text).replace(/(https?:\/\/[^\s'"?#]+)[?#][^\s'"]*/g, '$1');
+
+/** Sorted lines, each repeated line once, with its count. */
+function countLines(lines) {
+  const counts = new Map();
+  for (const line of lines) {
+    counts.set(line, (counts.get(line) || 0) + 1);
+  }
+  return [...counts.keys()].sort().map((line) => (counts.get(line) > 1 ? `${line} (${counts.get(line)}x)` : line));
+}
+
+/**
+ * Failed requests and console errors. A request that matches --ignore-request, and a console error that
+ * matches --ignore-console or names an ignored request's URL, is counted in the info line only.
+ */
+function checkNetwork(net, args) {
+  const ignoredRequest = (url) => args.ignoreRequest.some((re) => re.test(url));
+  const ignoredUrls = net.failed.filter((f) => ignoredRequest(f.url)).map((f) => bareUrl(f.url));
+  const ignoredConsole = (text) =>
+    args.ignoreConsole.some((re) => re.test(text)) ||
+    args.ignoreRequest.some((re) => (text.match(/https?:\/\/[^\s'"]+/g) || []).some((url) => re.test(url))) ||
+    ignoredUrls.some((url) => text.includes(url));
+  const failed = net.failed.filter((f) => !ignoredRequest(f.url));
+  const errors = net.consoleErrors.filter((e) => !ignoredConsole(e));
+  const problems = countLines([
+    ...failed.map((f) => `request failed: ${bareUrl(f.url)} (${f.status || f.error})`),
+    ...errors.map((e) => `console error: ${bareUrls(e).split('\n')[0]}`),
+  ]);
+  // The ignored hosts, not a count: the number of blocked calls changes from load to load.
+  const ignoredHosts = [
+    ...new Set([
+      ...net.failed.filter((f) => ignoredRequest(f.url)).map((f) => new URL(f.url).host),
+      ...(net.consoleErrors.some((e) => args.ignoreConsole.some((re) => re.test(e))) ? ['console errors'] : []),
+    ]),
+  ].sort();
+  return {
+    status: problems.length ? 'FAIL' : 'PASS',
+    problems,
+    info: ignoredHosts.length ? [`ignored: ${ignoredHosts.join(', ')}`] : [],
+  };
+}
+
 /* ------------------------------------------------------------------ Pixel diff */
 
 // Chromium canvases stop reading pixels past ~65k px in one dimension, so tall pages are compared in slices.
@@ -409,8 +489,11 @@ function driftRanges(strips) {
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
+    if (args.usageError) {
+      console.error(args.usageError);
+    }
     console.log(HELP);
-    process.exit(0);
+    process.exit(args.usageError ? 2 : 0);
   }
   if (args.dirs.length !== 2) {
     console.log(HELP);
@@ -432,6 +515,13 @@ async function main() {
     process.exit(2);
   }
   const ref = args.editor ? 'front end' : 'design';
+  for (const key of ['mask', 'hide']) {
+    const a = JSON.stringify(designManifest[key] || []);
+    const b = JSON.stringify(localManifest[key] || []);
+    if (!args.editor && a !== b) {
+      console.error(`Warning: the two captures used different --${key} lists (${a} and ${b}); pixel results are not comparable.`);
+    }
+  }
 
   const chromium = await loadChromium();
   const browser = chromium ? await chromium.launch() : null;
@@ -490,6 +580,8 @@ async function main() {
               sectionProblems.push(`${name}: ${p}`);
             }
           }
+          // Sorted by section index, then text: live content can change the order of lines within a section.
+          sectionProblems.sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
           entry.checks.sections = { status: sectionProblems.length ? 'FAIL' : 'PASS', problems: sectionProblems };
         } else {
           entry.checks.structure = { status: 'NOT RUN', problems: ['sections JSON missing'] };
@@ -509,6 +601,7 @@ async function main() {
           }
           const failed = percent > args.pixelThreshold || drift.length > 0;
           entry.checks.pixels = { status: failed ? 'FAIL' : 'PASS', problems };
+          entry.measures = { heights, percent, driftRanges: drift.length };
         } else {
           entry.checks.pixels = {
             status: 'NOT RUN',
@@ -518,11 +611,7 @@ async function main() {
 
         const net = readJson(`${lPath('network')}.json`);
         if (net) {
-          const problems = [
-            ...net.failed.map((f) => `request failed: ${f.url} (${f.status || f.error})`),
-            ...net.consoleErrors.map((e) => `console error: ${e}`),
-          ];
-          entry.checks.network = { status: problems.length ? 'FAIL' : 'PASS', problems };
+          entry.checks.network = checkNetwork(net, args);
         } else {
           entry.checks.network = { status: 'NOT RUN', problems: ['network JSON missing'] };
         }
@@ -560,7 +649,39 @@ async function main() {
   if (args.json) {
     writeFileSync(args.json, JSON.stringify({ verdict: failed ? 'FAIL' : 'PASS', results }, null, 2));
   }
+  if (args.table) {
+    writeFileSync(args.table, tableLines(results).join('\n') + '\n');
+  }
   process.exit(failed ? 1 : 0);
+}
+
+/** One tab-separated line per route and breakpoint, for a gap list or a diff between two runs. */
+function tableLines(results) {
+  const names = ['route', 'structure', 'sections', 'pixels', 'network', 'editor'];
+  const lines = [
+    ['route', 'width', 'ref_height', 'height', 'height_change', 'pixels_differ', 'drift_ranges', ...names.map((n) => `${n}_status`), 'problems'].join('\t'),
+  ];
+  for (const entry of results) {
+    const m = entry.measures;
+    const change = m && m.heights[0] ? `${(((m.heights[1] - m.heights[0]) / m.heights[0]) * 100).toFixed(1)}%` : '';
+    const problems = Object.entries(entry.checks)
+      .filter(([, check]) => check.status !== 'PASS')
+      .reduce((n, [name, check]) => n + (name === 'pixels' ? 1 : check.problems.length), 0);
+    lines.push(
+      [
+        entry.route,
+        entry.width,
+        m ? m.heights[0] : '',
+        m ? m.heights[1] : '',
+        change,
+        m ? `${m.percent.toFixed(2)}%` : '',
+        m ? m.driftRanges : '',
+        ...names.map((n) => entry.checks[n]?.status || ''),
+        problems,
+      ].join('\t')
+    );
+  }
+  return lines;
 }
 
 main().catch((err) => {
