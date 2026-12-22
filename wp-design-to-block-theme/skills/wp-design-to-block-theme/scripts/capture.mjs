@@ -69,7 +69,8 @@ Usage:
   --hide LIST       overlays that are not part of the page (cookie banners, chat buttons): they get
                     visibility: hidden before any measurement. Repeatable; the lists add up.
 
-Writes <out>/<route>/{shot,dom,computed,sections,styles,network}-<w>.* per breakpoint (default out ./design-capture).
+Writes <out>/<route>/{shot,dom,computed,sections,styles,network}-<w>.* per breakpoint, plus masks-<w>.json
+with --mask (default out ./design-capture).
 Capture the design and the WordPress rebuild with the same routes, then diff them with compare.mjs.
 Requires Playwright in the current directory: npm i -D playwright && npx playwright install chromium`;
 

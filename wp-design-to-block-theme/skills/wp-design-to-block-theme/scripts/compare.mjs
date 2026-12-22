@@ -94,16 +94,28 @@ function parseArgs(argv) {
         break;
       }
       case '--json':
-        args.json = argv[++i];
+      case '--table': {
+        const value = argv[++i];
+        if (!value || value.startsWith('--')) {
+          args.help = true;
+          args.usageError = `${a} needs a file.`;
+          break;
+        }
+        args[a.slice(2)] = value;
         break;
-      case '--table':
-        args.table = argv[++i];
-        break;
+      }
       case '--ignore-request':
       case '--ignore-console': {
         const key = a === '--ignore-request' ? 'ignoreRequest' : 'ignoreConsole';
+        const value = argv[++i];
+        // An empty pattern matches every URL and would hide every failure.
+        if (!value || value.startsWith('--')) {
+          args.help = true;
+          args.usageError = `${a} needs a regular expression.`;
+          break;
+        }
         try {
-          args[key].push(new RegExp(argv[++i]));
+          args[key].push(new RegExp(value));
         } catch (err) {
           args.help = true;
           args.usageError = `${a}: ${err.message}`;
@@ -300,7 +312,16 @@ function checkEditor(flags) {
 const bareUrl = (url) => String(url).replace(/[?#].*$/, '');
 
 /** The same text with each URL in it cut at its query string. */
-const bareUrls = (text) => String(text).replace(/(https?:\/\/[^\s'"?#]+)[?#][^\s'"]*/g, '$1');
+const bareUrls = (text) => String(text).replace(/(https?:\/\/[^\s'"?#]+)[?#][^\s'")]*/g, '$1');
+
+/** The host of a URL. An editor capture shows dashboard URLs as "~/…", which have no host. */
+function hostOf(url) {
+  try {
+    return new URL(url).host;
+  } catch {
+    return bareUrl(url);
+  }
+}
 
 /** Sorted lines, each repeated line once, with its count. */
 function countLines(lines) {
@@ -331,7 +352,7 @@ function checkNetwork(net, args) {
   // The ignored hosts, not a count: the number of blocked calls changes from load to load.
   const ignoredHosts = [
     ...new Set([
-      ...net.failed.filter((f) => ignoredRequest(f.url)).map((f) => new URL(f.url).host),
+      ...net.failed.filter((f) => ignoredRequest(f.url)).map((f) => hostOf(f.url)),
       ...(net.consoleErrors.some((e) => args.ignoreConsole.some((re) => re.test(e))) ? ['console errors'] : []),
     ]),
   ].sort();
@@ -515,11 +536,20 @@ async function main() {
     process.exit(2);
   }
   const ref = args.editor ? 'front end' : 'design';
-  for (const key of ['mask', 'hide']) {
-    const a = JSON.stringify(designManifest[key] || []);
-    const b = JSON.stringify(localManifest[key] || []);
-    if (!args.editor && a !== b) {
-      console.error(`Warning: the two captures used different --${key} lists (${a} and ${b}); pixel results are not comparable.`);
+  if (args.editor) {
+    // capture-editor.mjs has no --mask: a masked front end has grey boxes and fewer headings than the canvas.
+    if ((designManifest.mask || []).length) {
+      console.error(
+        'Warning: the front-end capture used --mask, and the editor capture has no masks; pixel and structure results are not comparable. Capture the front end without --mask for --editor.'
+      );
+    }
+  } else {
+    for (const key of ['mask', 'hide']) {
+      const a = JSON.stringify(designManifest[key] || []);
+      const b = JSON.stringify(localManifest[key] || []);
+      if (a !== b) {
+        console.error(`Warning: the two captures used different --${key} lists (${a} and ${b}); pixel results are not comparable.`);
+      }
     }
   }
 

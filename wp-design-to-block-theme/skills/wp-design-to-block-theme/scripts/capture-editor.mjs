@@ -15,8 +15,9 @@
  *   - network-<w>.json    failed canvas and REST requests, and editor console errors
  *   - editor-<w>.json     invalid blocks, block placeholders and warnings, blocks previewed with ServerSideRender,
  *                         and the rendering mode the post type opens in by default
- * plus <out>/capture.json listing the routes, their editor URLs and the breakpoints. Editor URLs are written and
- * printed with the dashboard URL shown as `~/`, so the dashboard path stays out of the output.
+ * plus <out>/capture.json listing the routes, their editor URLs and the breakpoints. Editor URLs, the canvas
+ * document, failed requests, console errors and printed errors show the dashboard URL as `~/`, so the dashboard
+ * path stays out of them.
  *
  * Usage:
  *   node capture-editor.mjs --routes FILE --base URL [--out DIR] [--breakpoints 390,768,1280]
@@ -169,10 +170,18 @@ function readRoutes(file, base, admin) {
 /** The dashboard URL, once known: the last error message is masked with it too. */
 let maskBase = null;
 
-/** Text with the dashboard URL, absolute or as a path, shown as "~/". */
+/**
+ * Text with the dashboard URL, absolute or as a path, shown as "~/". The path is replaced only where a path
+ * starts, so the same path on another host stays.
+ */
 function maskAdmin(text, admin) {
   const { href, pathname } = new URL(admin);
-  return String(text).split(href).join('~/').split(pathname).join('~/');
+  const masked = String(text).split(href).join('~/');
+  if (pathname === '/') {
+    return masked;
+  }
+  const path = pathname.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return masked.replace(new RegExp(`(^|[\\s'"(=,])${path}`, 'g'), '$1~/');
 }
 
 /* ------------------------------------------------------------------ Session */
@@ -530,10 +539,13 @@ async function captureRoute(context, route, width, dir, args) {
     writeFileSync(`${dir}/editor-${width}.json`, JSON.stringify(editor, null, 2));
 
     const snapshot = await frame.evaluate(snapshotCanvas);
-    writeFileSync(`${dir}/dom-${width}.html`, snapshot.html);
+    writeFileSync(`${dir}/dom-${width}.html`, maskAdmin(snapshot.html, args.adminUrl));
     await screenshotSnapshot(context, args.base, snapshot, width, `${dir}/shot-${width}.png`, args.timeout);
 
-    const network = { failed: log.failed, consoleErrors: log.consoleErrors };
+    const network = {
+      failed: log.failed.map((f) => ({ ...f, url: maskAdmin(f.url, args.adminUrl) })),
+      consoleErrors: log.consoleErrors.map((e) => maskAdmin(e, args.adminUrl)),
+    };
     writeFileSync(`${dir}/network-${width}.json`, JSON.stringify(network, null, 2));
     return { editor, network };
   } finally {
