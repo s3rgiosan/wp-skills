@@ -1,6 +1,6 @@
 /**
- * Browser helpers shared by capture.mjs, capture-editor.mjs and compare.mjs. scrollThrough() and settle()
- * take a Playwright page or frame, so they work on a page and on the block editor's canvas iframe alike.
+ * Browser helpers shared by capture.mjs, capture-editor.mjs and compare.mjs. scrollThrough(), settle()
+ * and waitForImages() take a Playwright page or frame, so they work on a page and on the block editor's canvas iframe alike.
  */
 
 import { createRequire } from 'node:module';
@@ -69,4 +69,39 @@ export async function settle(page) {
     )
     .catch(() => {});
   await page.waitForTimeout(200);
+}
+
+/**
+ * Wait until every laid-out image has loaded or failed, and return the URLs of those that did not load.
+ * Lazy images load eagerly during the wait, because scrolling the page does not reach the ones clipped by a
+ * carousel or another scroll container. A loaded SVG can have no natural width, so only `complete` counts for it.
+ */
+export async function waitForImages(page, timeout = 15000) {
+  return page.evaluate(async (limit) => {
+    const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+    const laidOut = () =>
+      Array.from(document.images).filter((img) => (img.currentSrc || img.src) && img.getClientRects().length > 0);
+    const isSvg = (url) => /^data:image\/svg/i.test(url) || /\.svg$/i.test(url.replace(/[?#].*$/, ''));
+
+    const lazy = new Set();
+    const end = Date.now() + limit;
+    for (;;) {
+      const images = laidOut();
+      for (const img of images) {
+        if (img.getAttribute('loading') === 'lazy') {
+          lazy.add(img);
+          img.setAttribute('loading', 'eager');
+        }
+      }
+      if (images.every((img) => img.complete) || Date.now() >= end) {
+        break;
+      }
+      await pause(100);
+    }
+    const missing = laidOut()
+      .filter((img) => !img.complete || (img.naturalWidth === 0 && !isSvg(img.currentSrc || img.src)))
+      .map((img) => img.currentSrc || img.src);
+    lazy.forEach((img) => img.setAttribute('loading', 'lazy'));
+    return [...new Set(missing)];
+  }, timeout);
 }

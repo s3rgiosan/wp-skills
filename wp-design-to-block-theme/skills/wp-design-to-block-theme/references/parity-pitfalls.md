@@ -23,7 +23,7 @@ node scripts/compare.mjs capture/design capture/local
   - form control height and background, and fields without a `name`
   - background image present or missing (is the photo actually showing?)
 - **Pixels:** the full-page diff ratio. Tall pages are compared in slices, so the whole page counts. It writes `diff-<w>.png` into the local capture (or `diff-<w>-<n>.png` per differing slice on tall pages), with differing pixels in red. A pixel counts as different when a colour channel differs by more than 32, so it also compares the average colour of each 100px strip: a strip that differs by more than 8 (a white background turned pale grey) fails the check, and the report lists its rows.
-- **Network:** failed requests (including lazy-loaded assets, since the capture scrolls the page) and console errors on the local site.
+- **Network:** failed requests (including lazy-loaded assets, since the capture scrolls the page), images that did not load (`image not loaded`) and console errors on the local site.
 
 Each route gets a folder named after its path and query (`/about` and `/about/` → `about`, `/shop?cat=a` → `shop--cat-a`). Routes with the same path get the same folder in both captures. Pair routes whose paths differ (design files and WordPress paths) with `--map design=local`.
 
@@ -81,7 +81,7 @@ Posts show unstyled text in the editor: default size, no spacing, no post header
 The design keeps the footer at the bottom of the viewport; the rebuild leaves empty space under it. Cause: the design's full-height flex-column page wrapper did not survive the move to template parts. Fix: the `.wp-site-blocks` flex-column recipe in `section-to-pattern.md`. In the editor the footer floats even with the recipe in place: the canvas root is `.is-root-container.wp-site-blocks`, and core sets `display: flow-root` on it. Repeat the rule for that selector (`editor-parity.md`).
 
 ### Content missing from the design capture
-Sections render blank or half-transparent in the design screenshots. Cause: reveal-on-scroll animations that never fired, or lazy images that never loaded. `capture.mjs` scrolls the page and waits for finite animations before capturing. If content is still missing, the design animates on a trigger other than scrolling (a timer, a hover, a click). Find the trigger in the source, and check every design screenshot before using it as the reference.
+Sections render blank or half-transparent in the design screenshots. Cause: reveal-on-scroll animations that never fired, or lazy images that never loaded. `capture.mjs` scrolls the page, then waits for finite animations and up to 15 s for images. An image that still did not load is listed in `network-<w>.json` as `image not loaded`. If content is still missing, the design animates on a trigger other than scrolling (a timer, a hover, a click). Find the trigger in the source, and check every design screenshot before using it as the reference.
 
 ### Every route passes the route check but shows the home page
 Cause: plain permalinks. Every path returns the front page with status 200. Fix: set a pretty permalink structure before capturing the local site (see `section-to-pattern.md`).

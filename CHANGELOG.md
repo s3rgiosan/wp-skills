@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **wp-design-to-block-theme 1.8.1:** `capture.mjs` waits for images and for requests started by scrolling before the screenshot, including lazy images clipped by a carousel. It reports an image that did not load as `image not loaded`, and leaves out image requests that the browser aborted. ([#65](https://github.com/s3rgiosan/wp-skills/pull/65))
+
 ## [1.35.0] - 2026-12-22
 
 ### Added

@@ -4,13 +4,13 @@
  * or the WordPress rebuild) for translation to, and comparison with, a block theme.
  *
  * Each page is scrolled top to bottom first, so reveal-on-scroll content and lazy images render, then
- * fonts and finite animations are awaited. For each route and breakpoint it writes, into <out>/<route>/:
+ * fonts, finite animations and images are awaited. For each route and breakpoint it writes, into <out>/<route>/:
  *   - shot-<w>.png        full-page screenshot
  *   - dom-<w>.html        rendered outerHTML (post-hydration)
  *   - computed-<w>.json   computed styles for a curated selector set
  *   - sections-<w>.json   per-section geometry and styles, heading outline, header state before/after scroll
  *   - styles-<w>.json     page-wide style tallies and custom properties, read by css-tokens.mjs
- *   - network-<w>.json    failed requests (4xx/5xx, aborted) and console errors
+ *   - network-<w>.json    failed requests, images that did not load, and console errors
  *   - masks-<w>.json      (--mask) the boxes painted over in the screenshot
  *   - behaviors-<w>.json  (--behaviors) state changes caused by clicking each control
  * plus <out>/capture.json listing the routes and breakpoints.
@@ -30,7 +30,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isLocalHost, loadChromium, PLAYWRIGHT_MISSING, scrollThrough, settle } from './lib/browser.mjs';
+import { isLocalHost, loadChromium, PLAYWRIGHT_MISSING, scrollThrough, settle, waitForImages } from './lib/browser.mjs';
 import {
   CAPTURED_PROPS,
   DEFAULT_SELECTORS,
@@ -169,12 +169,22 @@ function parseArgs(argv) {
 async function openPage(context, url, timeout) {
   const page = await context.newPage();
   const network = { failed: [], consoleErrors: [] };
-  page.on('requestfailed', (req) =>
-    network.failed.push({ url: req.url(), error: req.failure()?.errorText || 'failed' })
-  );
+  const pending = new Set();
+  page.on('request', (req) => pending.add(req));
+  page.on('requestfinished', (req) => pending.delete(req));
+  page.on('requestfailed', (req) => {
+    pending.delete(req);
+    const error = req.failure()?.errorText || 'failed';
+    const resourceType = req.resourceType();
+    // The browser aborts an image request when it picks another source. waitForImages() finds images left unloaded.
+    if (resourceType === 'image' && error === 'net::ERR_ABORTED') {
+      return;
+    }
+    network.failed.push({ url: req.url(), error, resourceType });
+  });
   page.on('response', (res) => {
     if (res.status() >= 400) {
-      network.failed.push({ url: res.url(), status: res.status() });
+      network.failed.push({ url: res.url(), status: res.status(), resourceType: res.request().resourceType() });
     }
   });
   page.on('console', (msg) => {
@@ -193,9 +203,23 @@ async function openPage(context, url, timeout) {
   await page.waitForLoadState('networkidle', { timeout: Math.min(timeout, 15000) }).catch(() => {});
   // Smooth scrolling makes scripted scroll positions lag behind; force instant jumps.
   await page.addStyleTag({ content: 'html, body { scroll-behavior: auto !important; }' });
-  return { page, network };
+  return { page, network, pending };
 }
 
+/**
+ * Wait until no request has been in flight for 500 ms, or until the timeout. Playwright's networkidle state is
+ * reached once per page load, so it does not cover the requests that scrolling starts.
+ */
+async function waitForRequests(page, pending, timeout) {
+  const end = Date.now() + timeout;
+  let quietSince = Date.now();
+  while (Date.now() < end && Date.now() - quietSince < 500) {
+    await page.waitForTimeout(100);
+    if (pending.size) {
+      quietSince = Date.now();
+    }
+  }
+}
 
 /* ------------------------------------------------------------------ Behaviors */
 
@@ -365,13 +389,20 @@ async function captureRoute(browser, url, width, dir, args) {
     ignoreHTTPSErrors: args.insecure || isLocalHost(url),
   });
   try {
-    const { page, network } = await openPage(context, url, args.timeout);
+    const { page, network, pending } = await openPage(context, url, args.timeout);
 
     if (args.hide.length) {
       await page.addStyleTag({ content: `${args.hide.join(', ')} { visibility: hidden !important; }` });
     }
     await scrollThrough(page);
     await settle(page);
+    const missingImages = await waitForImages(page);
+    await waitForRequests(page, pending, 5000);
+    for (const src of missingImages) {
+      if (!network.failed.some((f) => f.url === src)) {
+        network.failed.push({ url: src, error: 'image not loaded', resourceType: 'image' });
+      }
+    }
 
     if (args.header) {
       const visibleParts = await page.evaluate(
