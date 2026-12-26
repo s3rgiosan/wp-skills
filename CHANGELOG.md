@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.35.1] - 2026-12-26
+
 ### Fixed
 
 - **wp-design-to-block-theme 1.8.1:** `capture.mjs` waits for images and for requests started by scrolling before the screenshot, including lazy images clipped by a carousel. It reports an image that did not load as `image not loaded`, and leaves out image requests that the browser aborted. ([#65](https://github.com/s3rgiosan/wp-skills/pull/65))
@@ -423,7 +425,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **wp-mnemon 1.0.0:** Skill that documents the architecture of a WordPress plugin.
 - **Repository:** The repository is a Claude Code plugin marketplace named `s3rgiosan-wp-skills`.
 
-[Unreleased]: https://github.com/s3rgiosan/wp-skills/compare/1.35.0...HEAD
+[Unreleased]: https://github.com/s3rgiosan/wp-skills/compare/1.35.1...HEAD
+[1.35.1]: https://github.com/s3rgiosan/wp-skills/compare/1.35.0...1.35.1
 [1.35.0]: https://github.com/s3rgiosan/wp-skills/compare/1.34.1...1.35.0
 [1.34.1]: https://github.com/s3rgiosan/wp-skills/compare/1.34.0...1.34.1
 [1.34.0]: https://github.com/s3rgiosan/wp-skills/compare/1.33.0...1.34.0
