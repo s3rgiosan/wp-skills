@@ -213,6 +213,19 @@ function pairSections(designSections, localSections) {
   });
 }
 
+/**
+ * The boxes to compare as the content column. A column that is a wrapper without a limit of its own also has an
+ * inner column. When the two pages have the wrapper, the two inner columns count. When one page has it, the
+ * closest pair of boxes counts.
+ */
+function columnRects(d, l) {
+  if (d.inner && l.inner) return [d.inner.rect, l.inner.rect];
+  const boxes = (column) => [column, column.inner].filter(Boolean).map((c) => c.rect);
+  const distance = ([a, b]) => Math.abs(a.left - b.left) + Math.abs(a.width - b.width);
+  const pairs = boxes(d).flatMap((a) => boxes(l).map((b) => [a, b]));
+  return pairs.reduce((best, pair) => (distance(pair) < distance(best) ? pair : best));
+}
+
 function compareSection(d, l, tol, ref) {
   const problems = [];
   const near = (name, a, b) => {
@@ -233,8 +246,9 @@ function compareSection(d, l, tol, ref) {
   }
 
   if (d.column && l.column) {
-    near('content column left', d.column.rect.left, l.column.rect.left);
-    near('content column width', d.column.rect.width, l.column.rect.width);
+    const [dr, lr] = columnRects(d.column, l.column);
+    near('content column left', dr.left, lr.left);
+    near('content column width', dr.width, lr.width);
   }
 
   if (d.row && l.row) {

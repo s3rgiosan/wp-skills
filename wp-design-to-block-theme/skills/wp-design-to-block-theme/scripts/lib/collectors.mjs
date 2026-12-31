@@ -44,6 +44,9 @@ export function collectComputed({ selectors, props }) {
  * the content column (first rendered descendant with a max-width), the first rendered multi-item flex/grid
  * row, and headings.
  *
+ * A max-width of 100% sets no limit, so a column with that value can be a wrapper that places the real column
+ * with its padding. When its only rendered child has a limit of its own, that child is recorded as `inner`.
+ *
  * A page without the usual landmarks names them with options:
  *   - `header`: a selector list. Its visible elements form one header band, for a header built from
  *     several elements (a top bar and a main header). An element inside another matched element counts
@@ -143,6 +146,13 @@ export function collectSections({ header = '', main = 'main', exclude = '' } = {
     // A hidden element (a top bar that collapses on phones) has no box to measure.
     const descendants = within(els, '*').filter(rendered);
     const column = descendants.find((d) => getComputedStyle(d).maxWidth !== 'none');
+    const columnChildren =
+      column && getComputedStyle(column).maxWidth === '100%' ? Array.from(column.children).filter(rendered) : [];
+    const inner =
+      columnChildren.length === 1 && !['none', '100%'].includes(getComputedStyle(columnChildren[0]).maxWidth)
+        ? columnChildren[0]
+        : null;
+    const columnData = (el) => ({ rect: rect(el), maxWidth: getComputedStyle(el).maxWidth });
     const row = descendants.find((d) => {
       const display = getComputedStyle(d).display;
       return /flex|grid/.test(display) && d.children.length >= 2;
@@ -161,7 +171,7 @@ export function collectSections({ header = '', main = 'main', exclude = '' } = {
       label: heading ? text(heading) : els.map(text).join(' ').slice(0, 40),
       rect: merged ? unionRect(els) : rect(el),
       styles,
-      column: column ? { rect: rect(column), maxWidth: getComputedStyle(column).maxWidth } : null,
+      column: column ? { ...columnData(column), ...(inner ? { inner: columnData(inner) } : {}) } : null,
       row: row
         ? {
             items: row.children.length,
