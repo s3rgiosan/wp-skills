@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.35.2] - 2026-12-31
+
 ### Fixed
 
 - **wp-design-to-block-theme 1.8.2:** the parity check measures the content column inside a wrapper with `max-width: 100%`, such as a Group that places a row with its padding. It reported the wrapper as a column with the wrong offset and width. Capture the pages again to get the inner column. ([#66](https://github.com/s3rgiosan/wp-skills/pull/66))
@@ -429,7 +431,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **wp-mnemon 1.0.0:** Skill that documents the architecture of a WordPress plugin.
 - **Repository:** The repository is a Claude Code plugin marketplace named `s3rgiosan-wp-skills`.
 
-[Unreleased]: https://github.com/s3rgiosan/wp-skills/compare/1.35.1...HEAD
+[Unreleased]: https://github.com/s3rgiosan/wp-skills/compare/1.35.2...HEAD
+[1.35.2]: https://github.com/s3rgiosan/wp-skills/compare/1.35.1...1.35.2
 [1.35.1]: https://github.com/s3rgiosan/wp-skills/compare/1.35.0...1.35.1
 [1.35.0]: https://github.com/s3rgiosan/wp-skills/compare/1.34.1...1.35.0
 [1.34.1]: https://github.com/s3rgiosan/wp-skills/compare/1.34.0...1.34.1
