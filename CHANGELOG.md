@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **wp-design-to-block-theme 1.8.2:** the parity check measures the content column inside a wrapper with `max-width: 100%`, such as a Group that places a row with its padding. It reported the wrapper as a column with the wrong offset and width. Capture the pages again to get the inner column.
+- **wp-design-to-block-theme 1.8.2:** the parity check measures the content column inside a wrapper with `max-width: 100%`, such as a Group that places a row with its padding. It reported the wrapper as a column with the wrong offset and width. Capture the pages again to get the inner column. ([#66](https://github.com/s3rgiosan/wp-skills/pull/66))
 
 ## [1.35.1] - 2026-12-26
 
